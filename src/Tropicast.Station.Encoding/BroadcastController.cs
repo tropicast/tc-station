@@ -33,6 +33,11 @@ public sealed partial class BroadcastController(
     AudioCaptureService capture, IBroadcastTargetProvider targets, IBroadcastEncoder encoder,
     ILogger<BroadcastController> logger) : IDisposable
 {
+    /// <summary>Fade in on each connect and reconnect, and out on stop (#80).</summary>
+    internal static readonly TimeSpan DefaultFadeLength = TimeSpan.FromSeconds(1.5);
+    /// <summary>How long past the fade length a stop waits for the fade before disconnecting anyway.</summary>
+    private static readonly TimeSpan FadeMargin = TimeSpan.FromMilliseconds(250);
+
     private readonly SemaphoreSlim _gate = new(1);
     private readonly object _sync = new();
     private readonly Stopwatch _liveTime = new();
@@ -47,6 +52,7 @@ public sealed partial class BroadcastController(
     private bool _disposed;
 
     public BroadcastSnapshot Snapshot => Volatile.Read(ref _snapshot);
+    internal TimeSpan FadeLength { get; init; } = DefaultFadeLength;
     public event EventHandler<BroadcastChangedEventArgs>? Changed;
 
     /// <summary>One published stream and its retry state. Session and frame failure are shared with the capture thread.</summary>
@@ -56,6 +62,8 @@ public sealed partial class BroadcastController(
         internal EncoderOptions Options { get; } = options;
         internal Stopwatch RetryWait { get; } = new();
         internal IEncoderSession? Session;
+        /// <summary>Written before <see cref="Session"/>, so a frame that sees a new session sees its ramp.</summary>
+        internal GainRamp? Ramp;
         internal IOException? FrameFailure;
         internal Exception? Error;
         internal TimeSpan RetryDelay;
@@ -105,7 +113,9 @@ public sealed partial class BroadcastController(
                     var output = outputs[index];
                     try
                     {
-                        Volatile.Write(ref output.Session, await encoder.StartAsync(output.Target, output.Options, starting.Token).ConfigureAwait(false));
+                        var session = await encoder.StartAsync(output.Target, output.Options, starting.Token).ConfigureAwait(false);
+                        Volatile.Write(ref output.Ramp, new GainRamp(output.Options.Format, FadeLength));
+                        Volatile.Write(ref output.Session, session);
                     }
                     catch (TropicastSourceException ex) when (ex.Status == ConnectionTestStatus.AuthenticationFailed && index == 0 && !renewed)
                     {
@@ -176,7 +186,10 @@ public sealed partial class BroadcastController(
         {
             try
             {
-                Volatile.Read(ref output.Session)?.Submit(e.Frame);
+                if (Volatile.Read(ref output.Session) is { } session)
+                {
+                    session.Submit(Volatile.Read(ref output.Ramp)?.Apply(e.Frame) ?? e.Frame);
+                }
             }
             catch (IOException ex)
             {
@@ -275,6 +288,8 @@ public sealed partial class BroadcastController(
             {
                 var next = await encoder.StartAsync(output.Target, output.Options, token).ConfigureAwait(false);
                 Interlocked.Exchange(ref output.FrameFailure, null);
+                // Listeners were moved to AutoDJ meanwhile: fade back in like a first connect.
+                Volatile.Write(ref output.Ramp, new GainRamp(output.Options.Format, FadeLength));
                 Volatile.Write(ref output.Session, next);
                 output.SessionIsRetry = true;
                 // Live is confirmed only after the new publisher sends actual audio.
@@ -398,7 +413,8 @@ public sealed partial class BroadcastController(
                 return;
             }
             watcher = _watcher;
-            Publish(BroadcastState.Stopping, "Stopping capture and finishing the stream…");
+            Publish(BroadcastState.Stopping, "Fading out and finishing the stream…");
+            await FadeOutAsync(cancellationToken).ConfigureAwait(false);
             var error = await CleanupAsync().ConfigureAwait(false);
             Publish(error is null ? BroadcastState.Idle : BroadcastState.Error, error ?? "Broadcast stopped.");
         }
@@ -409,6 +425,31 @@ public sealed partial class BroadcastController(
         if (watcher is not null)
         {
             await watcher.ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Fades the live outputs to silence so the fade reaches listeners before the graceful disconnect. Bounded by the
+    /// fade length (plus a small margin): a stalled capture or a cancelled stop never holds up shutdown.
+    /// </summary>
+    private async Task FadeOutAsync(CancellationToken cancellationToken)
+    {
+        var fades = Volatile.Read(ref _outputs)
+            .Where(o => o.State == BroadcastOutputState.Live && Volatile.Read(ref o.Session) is not null)
+            .Select(o => Volatile.Read(ref o.Ramp)?.FadeOutAsync())
+            .OfType<Task>()
+            .ToArray();
+        if (fades.Length == 0 || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        try
+        {
+            await Task.WhenAll(fades).WaitAsync(FadeLength + FadeMargin, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            // Disconnect anyway; the graceful stop still flushes whatever was faded so far.
         }
     }
 
