@@ -430,8 +430,75 @@ public sealed class BroadcastControllerTests
         }
     }
 
-    internal static BroadcastController Create(AudioCaptureService capture, IBroadcastEncoder encoder)
-        => new(capture, new FixedTargets(), encoder, NullLogger<BroadcastController>.Instance);
+    [Fact]
+    public async Task Connect_and_each_reconnect_fade_in_from_silence()
+    {
+        await using var capture = new AudioCaptureService(new ToneAudioCaptureProvider(), NullLogger<AudioCaptureService>.Instance);
+        var encoder = new RetryingEncoder();
+        using var controller = Create(capture, encoder, TimeSpan.FromMilliseconds(300));
+        await controller.StartAsync(Guid.NewGuid(), "demo-input", cancellationToken: TestContext.Current.CancellationToken);
+        var first = encoder.Session;
+        await UntilAsync(() => first.Peaks.Length > 0 && first.Peaks[^1] > 0.19f);
+        AssertFadesIn(first.Peaks);
+        first.Fail();
+        await UntilAsync(() => encoder.Starts == 2);
+        var second = encoder.Session;
+        await UntilAsync(() => second.Peaks.Length > 0 && second.Peaks[^1] > 0.19f);
+        AssertFadesIn(second.Peaks);
+        await controller.StopAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Stop_fades_out_to_silence_before_disconnecting()
+    {
+        var tone = new ToneAudioCaptureProvider();
+        await using var capture = new AudioCaptureService(tone, NullLogger<AudioCaptureService>.Instance);
+        var encoder = new MemoryEncoder();
+        using var controller = Create(capture, encoder, TimeSpan.FromMilliseconds(300));
+        await controller.StartAsync(Guid.NewGuid(), "demo-input", cancellationToken: TestContext.Current.CancellationToken);
+        await UntilAsync(() => encoder.Session.Peaks.Length > 0 && encoder.Session.Peaks[^1] > 0.19f);
+        var before = encoder.Session.Frames;
+        var stopping = new List<BroadcastState>();
+        controller.Changed += (_, e) => stopping.Add(e.Snapshot.State);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await controller.StopAsync(TestContext.Current.CancellationToken);
+        Assert.InRange(watch.Elapsed, TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(2));
+        Assert.Equal(BroadcastState.Stopping, stopping[0]);
+        Assert.Equal(1, encoder.Session.Disposals);
+        var fade = encoder.Session.Peaks[before..];
+        Assert.True(fade.Length > 2);
+        Assert.True(fade[^1] < 0.02f, $"last frame peak {fade[^1]}");
+        Assert.True(fade[0] > fade[^1]);
+    }
+
+    [Fact]
+    public async Task Cancelled_stop_skips_the_fade()
+    {
+        await using var capture = new AudioCaptureService(new ToneAudioCaptureProvider(), NullLogger<AudioCaptureService>.Instance);
+        var encoder = new MemoryEncoder();
+        using var controller = Create(capture, encoder, TimeSpan.FromSeconds(30));
+        await controller.StartAsync(Guid.NewGuid(), "demo-input", cancellationToken: TestContext.Current.CancellationToken);
+        await UntilAsync(() => controller.Snapshot.State == BroadcastState.Live);
+        using var forced = new CancellationTokenSource();
+        var stop = controller.StopAsync(forced.Token);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        forced.Cancel();
+        await stop.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(BroadcastState.Idle, controller.Snapshot.State);
+        Assert.False(capture.Snapshot.IsCapturing);
+    }
+
+    private static void AssertFadesIn(float[] peaks)
+    {
+        Assert.True(peaks[0] < 0.05f, $"first frame peak {peaks[0]}");
+        Assert.True(peaks[^1] > peaks[0]);
+    }
+
+    internal static BroadcastController Create(AudioCaptureService capture, IBroadcastEncoder encoder, TimeSpan? fade = null)
+        => new(capture, new FixedTargets(), encoder, NullLogger<BroadcastController>.Instance)
+        {
+            FadeLength = fade ?? BroadcastController.DefaultFadeLength,
+        };
 
     internal static async Task UntilAsync(Func<bool> condition)
     {
@@ -518,7 +585,19 @@ internal sealed class MemoryEncoderSession : IEncoderSession
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private EncoderSnapshot _snapshot = new(EncoderState.Starting, "Starting", 0);
     internal bool RejectFrames { get; init; }
+    private readonly List<float> _peaks = [];
     internal int Frames { get; private set; }
+    /// <summary>Peak level of each submitted frame, in order.</summary>
+    internal float[] Peaks
+    {
+        get
+        {
+            lock (_peaks)
+            {
+                return [.. _peaks];
+            }
+        }
+    }
     internal int Disposals { get; private set; }
     internal AudioFormat? LastFormat { get; private set; }
     public EncoderSnapshot Snapshot => Volatile.Read(ref _snapshot);
@@ -535,6 +614,16 @@ internal sealed class MemoryEncoderSession : IEncoderSession
         }
         Frames++;
         LastFormat = frame.Format;
+        var samples = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(frame.Data.Span);
+        var peak = 0f;
+        foreach (var sample in samples)
+        {
+            peak = Math.Max(peak, Math.Abs(sample));
+        }
+        lock (_peaks)
+        {
+            _peaks.Add(peak);
+        }
         Volatile.Write(ref _snapshot, new(EncoderState.Streaming, "Live", frame.Data.Length));
     }
     internal void Fail(IOException? error = null)

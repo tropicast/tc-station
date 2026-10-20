@@ -30,8 +30,14 @@ Status badge/text expose **Idle → Connecting → Live → Stopping → Idle**,
 An idle system-output source may not emit audio yet (macOS system audio): the broadcast stays Connecting until it does.
 Transient publisher failures enter **Reconnecting** automatically. No silent source/profile fallback.
 
+### Fade in / fade out
+
+Icecast moves listeners from AutoDJ to the live mount when the DJ connects, and back when the stream ends. To avoid an abrupt switch at full volume, each stream **fades in from silence over 1.5 s**, starting with the first audio after the source is accepted, and again after every automatic reconnect (listeners were on AutoDJ meanwhile). **Stop broadcast** and confirmed Quit **fade the live streams out to silence over 1.5 s** while the state shows **Stopping**, then disconnect gracefully, so FFmpeg flushes the faded frames to Icecast before the connection closes. The fade is a linear gain on the PCM before each encoder; the fade length is fixed.
+
+The fade never holds up a stop for more than its length plus 250 ms: a stalled capture or failed stream is disconnected anyway. A cancelled (forced) stop skips the fade. A dropped connection can't fade; AutoDJ's own fade is handled server side (tropicast/tc-streaming#109).
+
 While Connecting/Live/Reconnecting/Stopping: profile editing/testing, source selection, encoder-format controls, local preview commands locked. **Stop broadcast** asks confirmation when live or reconnecting; **Keep broadcasting** (or Escape) cancels dialog. Stop while Connecting cancels startup without live-stream warning.
-Quitting (tray **Quit**, or closing the window with the tray setting off) also asks before ending live stream; confirming stops capture + flushes/reaps FFmpeg before closing.
+Quitting (tray **Quit**, or closing the window with the tray setting off) also asks before ending live stream; confirming fades the stream out, stops capture + flushes/reaps FFmpeg before closing.
 SIGTERM/OS/process termination still does host cleanup where possible, but can't always show interactive confirmation.
 
 Tray/menu-bar uses Tropicast logo, red live dot for Live + Reconnecting, state/elapsed/countdown tooltip. Right-click menu (click on macOS): **Open Tropicast Station** (restores last size/state), **Maximize window**, **Go Live**, **Stop broadcast**, **Quit Tropicast Station**; left click shows or hides the window. With **Settings › General › Keep running in the tray when the window is closed or minimized** (default on for Windows/macOS; on Linux only when a StatusNotifier tray host answers on D-Bus), close and minimize hide the window to the tray and a live broadcast goes on; a one-time notice says so. **Quit** (tray, Cmd+Q, OS shutdown) asks before ending a live stream. Setting off: minimize to taskbar, close = quit after confirmation. Preference saved in `settings.json` next to the profiles. Buttons/selectors have screen-reader names; normal Tab nav + Enter/Space activate controls. Prominent Go Live/Stop controls stay visible while source settings scroll.
@@ -44,7 +50,7 @@ Dropped Icecast connection, network timeout, HTTP 5xx or unexpected publisher pr
 
 Capture + PCM meters continue during reconnect; audio produced while publisher absent **not buffered or replayed**. UI shows upcoming attempt number + countdown, then connecting/waiting-for-audio status.
 **Retry now** skips wait, no parallel handshake; disabled while new publisher connecting or waiting for first audio.
-**Stop broadcast** and confirmed Quit cancel waits + in-flight handshakes, stop capture, release encoder.
+**Stop broadcast** and confirmed Quit cancel waits + in-flight handshakes, fade out live streams, stop capture, release encoder.
 
 Auth failures, TLS cert/config failures, occupied mounts, other HTTP 4xx, invalid/missing encoder config, queue overruns, capture/device failures = **terminal**. Show actionable Error + stop capture, no endless retry. Fix profile/source/bundle, Go Live again. Error classification uses typed source/encoder failures, never arbitrary server message text. Credentials stay managed, never in native process args or diagnostic logs.
 
