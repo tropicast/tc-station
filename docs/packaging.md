@@ -133,7 +133,9 @@ machines or of audio capture hardware.
 
 GitLab's runner is arm64, so these jobs build and test `linux-arm64`, with the FFmpeg bundle built for
 it (cached until `scripts/build-ffmpeg.sh` or `THIRD_PARTY_NOTICES` change). The tests run as a
-non-root user, because Icecast refuses to start as root.
+non-root user, because Icecast refuses to start as root. The Linux audio capture tests run first and
+alone: the job has a CPU quota, and while every test assembly runs, its throttling pauses outlast their
+40 ms PulseAudio buffers and the captured tone has gaps.
 
 Everything that needs Windows, macOS or x86_64 stays on GitHub Actions: the Windows and macOS builds,
 tests and packages, the x86_64 AppImage, and `release.yml` and `mirror-release.yml`. Until the move to
