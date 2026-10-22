@@ -123,6 +123,25 @@ DMGs on macOS. Packages are uploaded as 7-day workflow artifacts. This proves th
 install and start on hosted runners; it does **not** replace manual verification on clean physical
 machines or of audio capture hardware.
 
+### GitLab CI
+
+`.gitlab-ci.yml` (#97) runs on the self-hosted GitLab (`gitlab.tropicastradio.com`):
+
+- `linux`: build and tests with the keyring, PulseAudio and Icecast, as `ci.yml` on Linux;
+- `e2e`: the end-to-end suite against the Tropicast Icecast image;
+- the shared security jobs (secret detection, SAST, dependencies, IaC, SonarQube) from tc-devops.
+
+GitLab's runner is arm64, so these jobs build and test `linux-arm64`, with the FFmpeg bundle built for
+it (cached until `scripts/build-ffmpeg.sh` or `THIRD_PARTY_NOTICES` change). The tests run as a
+non-root user, because Icecast refuses to start as root.
+
+Everything that needs Windows, macOS or x86_64 stays on GitHub Actions: the Windows and macOS builds,
+tests and packages, the x86_64 AppImage, and `release.yml` and `mirror-release.yml`. Until the move to
+GitLab (tropicast/tc-devops#7), GitHub is where pull requests are merged and tags pushed. After it,
+GitLab pushes `main` and the tags to a private GitHub repository (push mirror), whose `ci.yml` keeps
+testing every platform on each `main` commit and whose `release.yml` builds the packages on each tag,
+as described below.
+
 ## Release workflow
 
 `release.yml` runs when a tag matching `v<major>.<minor>.<patch>[-prerelease]` is pushed. The tag's
