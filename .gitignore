@@ -10,3 +10,5 @@ TestResults/
 *.DotSettings.user
 .DS_Store
 **/graphify-out/
+# GitLab CI cache (.gitlab-ci.yml).
+/.nuget/
