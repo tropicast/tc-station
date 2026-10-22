@@ -36,6 +36,9 @@ variables:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   NUGET_PACKAGES: $CI_PROJECT_DIR/.nuget
   DEBIAN_FRONTEND: noninteractive
+  # No MSBuild nodes left running after a build: the linux job builds as root
+  # and tests as another user, which must not reuse root's nodes.
+  MSBUILDDISABLENODEREUSE: "1"
   TC_REQUIRE_FFMPEG: "1"
   # Placeholder package version for CI builds; releases take the version from the tag.
   TC_VERSION: "0.0.0"
@@ -75,6 +78,7 @@ linux:
   script:
     - dotnet restore Tropicast.Station.slnx
     - dotnet build Tropicast.Station.slnx -c Release --no-restore
+    - dotnet build-server shutdown >/dev/null
     # Icecast refuses to run as root, and the tests start it: run them as the image's app user.
     - install -d -o app /home/app && chown -R app "$CI_PROJECT_DIR" "$tmp"
     - |
