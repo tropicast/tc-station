@@ -1,9 +1,9 @@
 name: CI
 
+# Manual only (tropicast/tc-devops#7): this repository is GitLab's private push
+# mirror, and every platform's build runs on each release tag (release.yml),
+# within the free Actions minutes. GitLab CI tests Linux on every merge request.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:

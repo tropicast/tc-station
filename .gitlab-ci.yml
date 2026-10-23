@@ -1,14 +1,8 @@
-# GitLab CI (#97, tropicast/tc-devops#1). Ports the Linux part of
-# .github/workflows/ci.yml, which stays until the move to GitLab
-# (tropicast/tc-devops#7):
-#
-#   build-test (ubuntu-latest)  linux
-#   e2e                         e2e
-#
-# plus the shared security jobs (tc-devops ci/security.yml). Not here, and
-# kept on GitHub (the private mirror after #7): the Windows and macOS builds,
-# tests and packages, the x86_64 AppImage, and releases (release.yml,
-# mirror-release.yml). The runner is arm64, so these jobs build and test
+# GitLab CI (#97, tropicast/tc-devops#1): the Linux build and tests (`linux`,
+# `e2e`), plus the shared security jobs (tc-devops ci/security.yml). Not here,
+# and kept on GitHub (the private push mirror since tropicast/tc-devops#7):
+# the Windows and macOS builds, tests and packages, the x86_64 AppImage, and
+# releases (release.yml, mirror-release.yml). The runner is arm64, so these jobs build and test
 # linux-arm64; the code paths are the same as linux-x64. Setup and the
 # release flow: docs/packaging.md, GitLab CI.
 
