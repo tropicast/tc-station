@@ -2,7 +2,7 @@
 
 ## Tropicast account
 
-The default way to broadcast: **Sign in with Tropicast**, pick a station, Go Live. No host, mount or password is typed. Contract: [tc-dashboard docs/desktop-api.md](https://github.com/tropicast/tc-dashboard/blob/main/docs/desktop-api.md) (v1).
+The default way to broadcast: **Sign in with Tropicast**, pick a station, Go Live. No host, mount or password is typed. Contract: [tc-dashboard docs/desktop-api.md](https://gitlab.tropicastradio.com/tropicast/tc-dashboard/-/blob/main/docs/desktop-api.md) (v1).
 
 - **Sign-in** uses the device authorization flow. The app shows a code such as `BCDF-GHJK` and opens the browser. The user approves the code on the web while signed in there, and the app polls until approved, refused or expired (10 minutes). The app never sees the account password. The device is named after the computer (`Environment.MachineName`).
 - **Terms**: after sign-in and at each start, the app reads the current terms version from `GET /api/v1/auth/me`. A version newer than the one accepted on this computer shows the first-start screen again (after the current broadcast ends, if one is live) ([details](../packaging.md#terms-privacy-and-licenses-at-first-start)); an account that has not accepted it on the web is told so on the Account page, with a link to the web app. Offline, or with a server without terms, the bundled version applies.

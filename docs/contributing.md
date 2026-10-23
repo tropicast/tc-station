@@ -62,7 +62,7 @@ Deps point inward: `App` → `Audio` / `Encoding` / `Infrastructure` → `Core`.
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows/ci.yml`) restores, builds, tests solution on `windows-latest`, `ubuntu-latest` and `macos-latest` for every push to `main` + every PR. UI tests use Avalonia Headless, no display server needed.
+GitLab CI (`.gitlab-ci.yml`) builds and tests the solution on Linux for every merge request and every push to `main`. Windows and macOS are tested on GitHub Actions (`.github/workflows/ci.yml`, in the private push mirror), by hand or through the release build of each tag ([packaging](packaging.md#gitlab-ci)). UI tests use Avalonia Headless, no display server needed.
 
 CI also exercises real OS credential stores with unique test entries deleted after (isolated keyring/keychain on Linux/macOS). Locally, those integration tests opt-in:
 

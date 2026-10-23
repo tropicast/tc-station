@@ -138,11 +138,11 @@ alone: the job has a CPU quota, and while every test assembly runs, its throttli
 40 ms PulseAudio buffers and the captured tone has gaps.
 
 Everything that needs Windows, macOS or x86_64 stays on GitHub Actions: the Windows and macOS builds,
-tests and packages, the x86_64 AppImage, and `release.yml` and `mirror-release.yml`. Until the move to
-GitLab (tropicast/tc-devops#7), GitHub is where pull requests are merged and tags pushed. After it,
-GitLab pushes `main` and the tags to a private GitHub repository (push mirror), whose `ci.yml` keeps
-testing every platform on each `main` commit and whose `release.yml` builds the packages on each tag,
-as described below.
+tests and packages, the x86_64 AppImage, and `release.yml` and `mirror-release.yml`. Since the move to
+GitLab (tropicast/tc-devops#7), merge requests are merged and tags pushed on GitLab, which pushes `main`
+and the tags to the private GitHub repository (push mirror). There, `release.yml` builds the packages on
+each tag, as described below, and `ci.yml` tests every platform when run by hand (*Actions > CI > Run
+workflow*), which keeps the free Actions minutes for the releases.
 
 ## Release workflow
 

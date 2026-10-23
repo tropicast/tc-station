@@ -9,19 +9,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tropicast/tc-station/actions/workflows/ci.yml"><img src="https://github.com/tropicast/tc-station/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/tropicast/tc-station/actions/workflows/release.yml"><img src="https://github.com/tropicast/tc-station/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
-  <a href="https://github.com/tropicast/tc-station/releases/latest"><img src="https://img.shields.io/github/v/release/tropicast/tc-station?sort=semver" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/tropicast/tc-station" alt="License: Apache-2.0"></a>
+  <a href="https://gitlab.tropicastradio.com/tropicast/tc-station/-/pipelines?ref=main"><img src="https://gitlab.tropicastradio.com/tropicast/tc-station/badges/main/pipeline.svg" alt="Pipeline"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
   <a href="global.json"><img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10"></a>
   <a href="docs/packaging.md"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-4B5563" alt="Windows, macOS, Linux"></a>
 </p>
 
 Built with [Avalonia](https://avaloniaui.net/) on .NET 10. Sign in with your
-Tropicast account ([tc-dashboard](https://github.com/tropicast/tc-dashboard)),
+Tropicast account ([tc-dashboard](https://gitlab.tropicastradio.com/tropicast/tc-dashboard)),
 pick a station and an audio source, and press **Go Live**: the app publishes
 MP3 and Ogg Opus to the Tropicast streaming servers
-([tc-streaming](https://github.com/tropicast/tc-streaming)), or to your own
+([tc-streaming](https://gitlab.tropicastradio.com/tropicast/tc-streaming)), or to your own
 Icecast server.
 
 ## Features
@@ -38,8 +36,10 @@ Icecast server.
 
 ## Install
 
-Download the package for your system from the
-[latest release](https://github.com/tropicast/tc-station/releases/latest):
+Download the latest package for your system from
+[tropicastradio.com](https://www.tropicastradio.com), or directly from
+`https://app.tropicastradio.com/download/station/<platform>` (`win-x64`,
+`osx-arm64`, `osx-x64`, `linux-x64`):
 
 - **Windows:** `Tropicast-Station-<version>-win-x64.msix`. While releases are
   signed with a self-signed certificate, trust it first, then install:

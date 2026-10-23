@@ -12,6 +12,10 @@ auto-generated list of merged pull requests.
 ### Added
 - GitLab CI (#97): `.gitlab-ci.yml` builds and tests on Linux (arm64), runs the end-to-end suite and the shared security jobs on the self-hosted GitLab. Windows, macOS, the AppImage and releases stay on GitHub Actions; see docs/packaging.md, *GitLab CI*.
 
+### Changed
+
+- The repository moved to the self-hosted GitLab (tropicast/tc-devops#7), which pushes `main` and the tags to the private GitHub repository. There, `release.yml` and `mirror-release.yml` build and publish each release as before, and `ci.yml` runs only by hand; Dependabot is removed. The README links to the public downloads instead of the GitHub releases.
+
 ## [0.2.3] - 2026-10-20
 
 ### Fixed
