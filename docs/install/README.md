@@ -73,5 +73,5 @@ Allow the microphone (and, on macOS, screen and system audio recording) when ask
 | The code is no longer accepted | Click **Sign in with Tropicast** again for a new code; each code lasts a few minutes. |
 
 **Still stuck?** In the app, open **Diagnostics › Export diagnostics** and save the file (it contains
-no password or token). Send it with the app version (**About**) and your system to support, or open
-an issue at <https://github.com/tropicast/tc-station/issues>.
+no password or token). Then open <https://app.tropicastradio.com/support>, signed in with your Tropicast
+account, and write to the address it gives, with the file, the app version (**About**) and your system.

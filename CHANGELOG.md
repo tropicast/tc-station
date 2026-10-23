@@ -15,6 +15,7 @@ auto-generated list of merged pull requests.
 ### Changed
 
 - The repository moved to the self-hosted GitLab (tropicast/tc-devops#7), which pushes `main` and the tags to the private GitHub repository. There, `release.yml` and `mirror-release.yml` build and publish each release as before, and `ci.yml` runs only by hand; Dependabot is removed. The README links to the public downloads instead of the GitHub releases.
+- The install guide sends users who are stuck to the dashboard's Support page (tc-dashboard#175) instead of GitHub issues, which go private with tropicast/tc-devops#7.
 
 ## [0.2.3] - 2026-10-20
 
