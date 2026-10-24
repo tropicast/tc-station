@@ -7,7 +7,7 @@ When releasing, rename `Unreleased` to the version (for example `## [0.2.0] - 20
 new empty `Unreleased` section. The release workflow publishes the matching section above the
 auto-generated list of merged pull requests.
 
-## [Unreleased]
+## [0.2.4] - 2026-10-24
 
 ### Added
 - GitLab CI (#97): `.gitlab-ci.yml` builds and tests on Linux (arm64), runs the end-to-end suite and the shared security jobs on the self-hosted GitLab. Windows, macOS, the AppImage and releases stay on GitHub Actions; see docs/packaging.md, *GitLab CI*.
