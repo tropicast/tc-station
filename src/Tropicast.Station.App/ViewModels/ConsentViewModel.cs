@@ -189,6 +189,9 @@ public sealed partial class ConsentViewModel(GeneralSettingsViewModel settings, 
     [RelayCommand]
     private void OpenPrivacy() => Open(links.PrivacyPolicy);
 
+    [RelayCommand]
+    private void OpenWebsite() => Open(LegalLinks.Website);
+
     private void Open(Uri page)
     {
         try

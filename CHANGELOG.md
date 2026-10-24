@@ -7,6 +7,11 @@ When releasing, rename `Unreleased` to the version (for example `## [0.2.0] - 20
 new empty `Unreleased` section. The release workflow publishes the matching section above the
 auto-generated list of merged pull requests.
 
+## [Unreleased]
+
+### Added
+- Settings › About links to the Tropicast website (tropicast/tc-landing#9).
+
 ## [0.2.4] - 2026-10-24
 
 ### Added
