@@ -12,6 +12,10 @@
           <c:SettingRow Title="{Binding Title}" Description="Broadcast audio from this computer to Tropicast or to your own Icecast server.">
             <TextBlock x:Name="VersionText" Text="{Binding Version}" />
           </c:SettingRow>
+          <c:SettingRow Title="Website" Description="Plans, downloads and the questions people ask.">
+            <Button x:Name="WebsiteButton" Content="tropicastradio.com" Command="{Binding Consent.OpenWebsiteCommand}"
+                    AutomationProperties.Name="Tropicast website (opens in the browser)" />
+          </c:SettingRow>
           <c:SettingRow Title="Terms of Service and Privacy Policy" Description="{Binding Consent.AcceptedSummary}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Content="Terms" Command="{Binding Consent.OpenTermsCommand}"

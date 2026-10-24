@@ -263,15 +263,19 @@ public sealed class ConsentTests
     }
 
     [AvaloniaFact]
-    public async Task About_reviews_the_terms_and_close_goes_back_without_quitting()
+    public async Task About_opens_the_website_reviews_the_terms_and_close_goes_back()
     {
-        var (host, window, settings, _, _) = Open(new AppSettings(Consent: TestHost.Accepted));
+        var (host, window, settings, _, browser) = Open(new AppSettings(Consent: TestHost.Accepted));
         using (host)
         {
             var model = host.Services.GetRequiredService<MainViewModel>();
             await UntilAsync(() => model.Consent.Accepted.IsCompleted);
             model.SelectedPage = AppPage.About;
             window.UpdateLayout();
+
+            window.Find<Button>("WebsiteButton")!.Command!.Execute(null);
+            Assert.Equal([new Uri("https://www.tropicastradio.com/?utm_source=station-app")], browser.Opened);
+
             var closed = false;
             window.Closed += (_, _) => closed = true;
 
