@@ -30,7 +30,7 @@ internal sealed partial class FfmpegSession : IEncoderSession
         _options = options;
         _input = new PcmQueue(options.Format);
         _logger = logger ?? NullLogger.Instance;
-        Completion = Task.Run(RunAsync);
+        Completion = Task.Run(RunAsync, CancellationToken.None);
     }
 
     public EncoderSnapshot Snapshot => Volatile.Read(ref _snapshot);
@@ -165,7 +165,8 @@ internal sealed partial class FfmpegSession : IEncoderSession
         var output = PublishAsync();
         var diagnostics = ReadDiagnosticsAsync();
         var monitor = _connection.MonitorAsync(_abort.Token);
-        var exit = _process.WaitForExitAsync();
+        // Awaited after an abort too: the finally block below ends the process.
+        var exit = _process.WaitForExitAsync(CancellationToken.None);
         var tasks = new List<Task> { feed, output, diagnostics, monitor, exit };
         try
         {
@@ -204,7 +205,7 @@ internal sealed partial class FfmpegSession : IEncoderSession
         }
         finally
         {
-            _abort.Cancel();
+            await _abort.CancelAsync().ConfigureAwait(false);
             try
             {
                 if (!_process.HasExited)

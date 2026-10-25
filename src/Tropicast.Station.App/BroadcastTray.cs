@@ -51,7 +51,7 @@ internal sealed class BroadcastTray : IDisposable
         Update();
         if (Application.Current is { } app)
         {
-            TrayIcon.SetIcons(app, new TrayIcons { _tray });
+            TrayIcon.SetIcons(app, [_tray]);
         }
         model.PropertyChanged += OnChanged;
         model.GoLiveCommand.CanExecuteChanged += OnCommandChanged;

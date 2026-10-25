@@ -148,7 +148,7 @@ internal sealed class PulseCaptureSession : IAudioCaptureSession
             {
                 try
                 {
-                    _shutdown.Cancel();
+                    await _shutdown.CancelAsync().ConfigureAwait(false);
                     _stop();
                     await _readerTask.ConfigureAwait(false);
                     await _exit().ConfigureAwait(false);
@@ -158,7 +158,7 @@ internal sealed class PulseCaptureSession : IAudioCaptureSession
                     _release();
                     _shutdown.Dispose();
                 }
-            });
+            }, CancellationToken.None);
             return new(_disposeTask);
         }
     }

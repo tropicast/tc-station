@@ -153,6 +153,7 @@ public sealed class CaptureServiceTests
         var devices = await provider.GetDevicesAsync(TestContext.Current.CancellationToken);
         provider.SetDevices(devices.Where(d => d.Kind == AudioDeviceKind.Loopback).ToArray());
         await using var restarted = await provider.StartAsync("demo-loopback", TestContext.Current.CancellationToken);
+        Assert.NotNull(restarted);
     }
 
     [Fact]

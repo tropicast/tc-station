@@ -47,11 +47,11 @@ public sealed partial class Diagnostics(SafeLogProvider logs, IAppInfo appInfo, 
             Privacy = "No profiles, credentials, endpoints, metadata, device names/IDs, paths, raw exception text, command lines or audio.",
         };
         using var archive = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
-        await using (var entry = archive.CreateEntry("diagnostics.json").Open())
+        await using (var entry = await archive.CreateEntry("diagnostics.json").OpenAsync(token).ConfigureAwait(false))
         {
             await JsonSerializer.SerializeAsync(entry, manifest, cancellationToken: token).ConfigureAwait(false);
         }
-        await using (var entry = archive.CreateEntry("logs/recent.jsonl").Open())
+        await using (var entry = await archive.CreateEntry("logs/recent.jsonl").OpenAsync(token).ConfigureAwait(false))
         {
             foreach (var record in recent)
             {

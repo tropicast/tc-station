@@ -104,10 +104,15 @@ linux:
           TC_TEST_ICECAST_EXECUTABLE=/usr/bin/icecast2
         # The audio capture tests first and alone: the job has a CPU quota, and while every assembly
         # runs its throttling pauses outlast their 40 ms PulseAudio buffers.
-        dotnet test tests/Tropicast.Station.Audio.Linux.Tests -c Release --no-build --logger trx --results-directory TestResults
+        # Coverage for SonarQube (#99): a Visual Studio XML report per test project, under TestResults/<run>/.
+        coverage="Code Coverage;Format=xml"
+        dotnet test tests/Tropicast.Station.Audio.Linux.Tests -c Release --no-build --logger trx --results-directory TestResults \
+          --collect "$coverage"
         dotnet test Tropicast.Station.slnx -c Release --no-build --logger trx --results-directory TestResults \
-          --filter "FullyQualifiedName!~Tropicast.Station.Audio.Linux.Tests"
+          --collect "$coverage" --filter "FullyQualifiedName!~Tropicast.Station.Audio.Linux.Tests"
       '
+    # The reports name sources by this job's checkout path; sonar-dotnet may run in another one, so mark it.
+    - find TestResults -name "*.xml" -exec sed -i "s#$CI_PROJECT_DIR/#__CI_PROJECT_DIR__/#g" {} +
 
 # The Tropicast Icecast image (tests/Tropicast.Station.E2E.Tests/docker)
 # started by the tests with docker run: docker-host, on the host's network.
@@ -123,3 +128,15 @@ e2e:
     - trap 'docker rmi -f "$TC_E2E_IMAGE" >/dev/null 2>&1' EXIT
     - docker build -q -t "$TC_E2E_IMAGE" tests/Tropicast.Station.E2E.Tests/docker >/dev/null
     - dotnet test tests/Tropicast.Station.E2E.Tests -c Release --logger trx --results-directory TestResults
+
+# SonarQube (tc-devops ci/security.yml, default branch only) gets the coverage of the linux job (#99). The
+# tools/ probes run as child processes of tests, and the tests themselves are not counted.
+sonar-dotnet:
+  needs: [{ job: linux, artifacts: true }]
+  # The linux job's reports name sources by its own checkout path (marked there): point them at this one.
+  before_script:
+    - find TestResults -name "*.xml" -exec sed -i "s#__CI_PROJECT_DIR__/#$CI_PROJECT_DIR/#g" {} +
+  variables:
+    SONAR_DOTNET_ARGS: >-
+      /d:sonar.cs.vscoveragexml.reportsPaths=TestResults/**/*.xml
+      /d:sonar.coverage.exclusions=tools/**,tests/**

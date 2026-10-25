@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -9,6 +10,7 @@ using Tropicast.Station.App.Views;
 namespace Tropicast.Station.App;
 
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "Avalonia owns the application; OnExit disposes the tray and host.")]
+[ExcludeFromCodeCoverage(Justification = "Avalonia application lifetime: builds the host and the main window, wires the tray and the exit.")]
 public partial class App : Application
 {
     private static readonly TimeSpan HostShutdownTimeout = TimeSpan.FromSeconds(5);

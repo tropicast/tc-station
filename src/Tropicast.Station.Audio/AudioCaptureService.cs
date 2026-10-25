@@ -190,7 +190,7 @@ public sealed partial class AudioCaptureService : IAsyncDisposable, IDisposable
         }
 
         var errorVersion = Interlocked.Read(ref _errorVersion);
-        _captureCancellation!.Cancel();
+        await _captureCancellation!.CancelAsync().ConfigureAwait(false);
         // The reader owns disposal; do not call StopAsync on a session that has already ended.
         if (_captureTask is { IsCompleted: false })
         {
@@ -246,9 +246,10 @@ public sealed partial class AudioCaptureService : IAsyncDisposable, IDisposable
 
     private async Task WatchDevicesAsync()
     {
-        await foreach (var _ in _changes.Reader.ReadAllAsync().ConfigureAwait(false))
+        // Ends when DisposeAsync completes the channel, not on a token.
+        await foreach (var _ in _changes.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            await RefreshAsync().ConfigureAwait(false);
+            await RefreshAsync(CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -262,7 +263,7 @@ public sealed partial class AudioCaptureService : IAsyncDisposable, IDisposable
         _provider.DevicesChanged -= OnDevicesChanged;
         _changes.Writer.TryComplete();
         await _watcher.ConfigureAwait(false);
-        await _gate.WaitAsync().ConfigureAwait(false);
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
             if (!_disposed)

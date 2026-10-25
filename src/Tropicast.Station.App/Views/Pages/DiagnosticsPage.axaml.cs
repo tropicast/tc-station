@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -21,6 +22,7 @@ public partial class DiagnosticsPage : UserControl
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Opens the OS save dialog; the export itself (Diagnostics) is tested.")]
     private async void OnExportDiagnostics(object? sender, RoutedEventArgs e)
     {
         ExportDiagnosticsButton.IsEnabled = false;
