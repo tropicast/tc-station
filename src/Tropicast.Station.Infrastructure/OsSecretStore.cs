@@ -282,15 +282,15 @@ public sealed partial class OsSecretStore : ISecretStore
 
         private const string Security = "/System/Library/Frameworks/Security.framework/Security";
         [LibraryImport(Security)]
-        internal static partial int SecKeychainFindGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,
-            uint accountLength, byte[] account, out uint passwordLength, out IntPtr password, out IntPtr item);
+        internal static partial int SecKeychainFindGenericPassword(IntPtr keychain, uint serviceLength, [In] byte[] service,
+            uint accountLength, [In] byte[] account, out uint passwordLength, out IntPtr password, out IntPtr item);
 
         [LibraryImport(Security)]
-        internal static partial int SecKeychainAddGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,
-            uint accountLength, byte[] account, uint passwordLength, byte[] password, IntPtr item);
+        internal static partial int SecKeychainAddGenericPassword(IntPtr keychain, uint serviceLength, [In] byte[] service,
+            uint accountLength, [In] byte[] account, uint passwordLength, [In] byte[] password, IntPtr item);
 
         [LibraryImport(Security)]
-        internal static partial int SecKeychainItemModifyAttributesAndData(IntPtr item, IntPtr attributes, uint length, byte[] data);
+        internal static partial int SecKeychainItemModifyAttributesAndData(IntPtr item, IntPtr attributes, uint length, [In] byte[] data);
 
         [LibraryImport(Security)]
         internal static partial int SecKeychainItemDelete(IntPtr item);
