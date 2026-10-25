@@ -63,7 +63,10 @@ public sealed class GainRampTests
     public async Task Fade_out_before_any_audio_completes_at_once()
     {
         var ramp = new GainRamp(Stereo, TimeSpan.FromSeconds(1));
-        await ramp.FadeOutAsync().WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        var fade = ramp.FadeOutAsync();
+        Assert.True(fade.IsCompletedSuccessfully);
+        await fade;
+        Assert.Equal(0, ramp.Gain);
     }
 
     [Fact]

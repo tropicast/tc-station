@@ -49,7 +49,7 @@ public sealed class LinuxAudioCaptureProvider : IAudioCaptureProvider, IDisposab
         lock (_sync)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            _subscription ??= Task.Run(() => SubscribeAsync(_shutdown.Token));
+            _subscription ??= Task.Run(() => SubscribeAsync(_shutdown.Token), CancellationToken.None);
         }
     }
 

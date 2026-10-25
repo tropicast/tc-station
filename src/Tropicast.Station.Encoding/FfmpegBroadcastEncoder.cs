@@ -13,6 +13,7 @@ public sealed partial class FfmpegBroadcastEncoder : IBroadcastEncoder, IDisposa
     // One publisher per mount: MP3 and Opus outputs of one capture run side by side.
     private readonly Dictionary<string, IEncoderSession> _active = new(StringComparer.Ordinal);
     private bool _disposed;
+    private int _disposeStarted;
     public FfmpegBroadcastEncoder(ILogger<FfmpegBroadcastEncoder> logger) : this(new FfmpegExecutable(), logger) { }
     internal FfmpegBroadcastEncoder(FfmpegExecutable executable, ILogger<FfmpegBroadcastEncoder> logger)
     {
@@ -83,8 +84,14 @@ public sealed partial class FfmpegBroadcastEncoder : IBroadcastEncoder, IDisposa
 
     public void Dispose()
     {
+        // Once: the second call would cancel a disposed token source.
+        if (Interlocked.Exchange(ref _disposeStarted, 1) != 0)
+        {
+            return;
+        }
         _shutdown.Cancel();
-        _gate.Wait();
+        // Cancelled just above: waiting on that token would throw instead of letting starts finish.
+        _gate.Wait(CancellationToken.None);
         try
         {
             if (!_disposed)
@@ -101,6 +108,7 @@ public sealed partial class FfmpegBroadcastEncoder : IBroadcastEncoder, IDisposa
         {
             _gate.Release();
         }
+        _shutdown.Dispose();
         GC.SuppressFinalize(this);
     }
 

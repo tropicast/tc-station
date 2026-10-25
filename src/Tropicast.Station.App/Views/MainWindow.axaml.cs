@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
@@ -194,7 +195,10 @@ public partial class MainWindow : Window
             model.Audio.Levels.SilenceStarted += OnSilenceStarted;
             model.Consent.QuitRequested += OnConsentQuit;
             model.Settings.LoadCommand.Execute(null);
-            _ = StartAsync(model);
+            // Starts at once; a failure reaches UnhandledErrors on the UI thread, as a command's Execute would.
+            _ = StartAsync(model).ContinueWith(
+                failed => Dispatcher.UIThread.Post(() => ExceptionDispatchInfo.Throw(failed.Exception!.InnerException!)),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
     }
 
@@ -204,9 +208,8 @@ public partial class MainWindow : Window
         await model.Settings.Stored;
         model.Consent.Check();
         await model.Consent.Accepted;
-        model.Account.LoadCommand.Execute(null);
-        model.Profiles.LoadCommand.Execute(null);
-        model.Audio.RefreshCommand.Execute(null);
+        await Task.WhenAll(model.Account.LoadCommand.ExecuteAsync(null), model.Profiles.LoadCommand.ExecuteAsync(null),
+            model.Audio.RefreshCommand.ExecuteAsync(null));
     }
 
     private void OnConsentQuit(object? sender, EventArgs e) => Quit();

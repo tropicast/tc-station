@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 using NAudio.CoreAudioApi;
@@ -6,6 +7,7 @@ using NAudio.Wave;
 namespace Tropicast.Station.Audio.Windows;
 
 [SupportedOSPlatform("windows")]
+[ExcludeFromCodeCoverage(Justification = "WASAPI through NAudio: needs Windows audio devices. Its logic (WasapiPackets, WasapiFormats, the capture provider) is tested.")]
 internal sealed class NAudioWasapiBackend : IWasapiBackend
 {
     private readonly MMDeviceEnumerator _enumerator = new();

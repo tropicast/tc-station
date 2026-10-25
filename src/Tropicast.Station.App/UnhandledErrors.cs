@@ -101,7 +101,7 @@ internal sealed partial class UnhandledErrors(BroadcastController broadcast, ILo
         catch (Exception dialogError)
         {
             Record(dialogError);
-            Console.Error.WriteLine("Tropicast could not display its error dialog. Restart the app and export diagnostics for support.");
+            await Console.Error.WriteLineAsync("Tropicast could not display its error dialog. Restart the app and export diagnostics for support.");
         }
         finally
         {

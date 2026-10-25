@@ -12,6 +12,10 @@ auto-generated list of merged pull requests.
 ### Added
 - Settings › About links to the Tropicast website (tropicast/tc-landing#9).
 
+### Changed
+- The app runs `secret-tool`, `pactl`, `parec` and `dbus-send` from the system directories only (`/usr/bin`, `/bin`, `/usr/local/bin`, NixOS's `/run/current-system/sw/bin`), never through `PATH` (#99).
+- SonarQube (#99): the Linux CI job collects test coverage for SonarQube; OS interop and app startup are excluded from coverage; reliability and maintainability findings fixed.
+
 ## [0.2.4] - 2026-10-24
 
 ### Added

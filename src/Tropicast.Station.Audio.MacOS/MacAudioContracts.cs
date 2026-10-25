@@ -12,6 +12,8 @@ internal interface IMacAudioSource : IDisposable
     event EventHandler<MacPcmEventArgs>? DataAvailable;
     event EventHandler<MacFailureEventArgs>? Failed;
     void Start();
+    /// <summary>Stops capture; an <see cref="IOException"/> when macOS could not stop cleanly. Idempotent.</summary>
+    void Stop();
 }
 
 internal sealed class MacPcmEventArgs(byte[] data) : EventArgs

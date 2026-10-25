@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Tropicast.Station.Core;
 
 namespace Tropicast.Station.Audio.Linux;
 
@@ -11,7 +12,7 @@ internal sealed class PulseProcess : IDisposable
 
     internal PulseProcess(string executable, params string[] arguments)
     {
-        var start = new ProcessStartInfo(executable)
+        var start = new ProcessStartInfo(SystemCommand.Resolve(executable))
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
         };

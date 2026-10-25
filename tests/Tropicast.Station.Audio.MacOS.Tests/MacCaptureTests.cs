@@ -125,11 +125,13 @@ public sealed class MacCaptureTests
     [Fact]
     public async Task Native_cleanup_errors_are_not_hidden()
     {
-        var source = new FakeSource { DisposeError = new IOException("cleanup failed") };
+        var source = new FakeSource { StopError = new IOException("cleanup failed") };
         var session = new MacCaptureSession(source);
         session.Start();
         var error = await Assert.ThrowsAsync<IOException>(() => session.DisposeAsync().AsTask());
         Assert.Equal("cleanup failed", error.Message);
+        // Released anyway.
+        Assert.Equal(1, source.Disposals);
     }
 
     private static async Task<IOException> ReadFailureAsync(MacCaptureSession session)
@@ -145,7 +147,7 @@ internal sealed class FakeSource : IMacAudioSource
     public event EventHandler<MacPcmEventArgs>? DataAvailable;
     public event EventHandler<MacFailureEventArgs>? Failed;
     internal IOException? StartError { get; init; }
-    internal IOException? DisposeError { get; init; }
+    internal IOException? StopError { get; init; }
     internal int Disposals { get; private set; }
     public void Start()
     {
@@ -156,12 +158,12 @@ internal sealed class FakeSource : IMacAudioSource
     }
     internal void Emit(byte[] bytes) => DataAvailable?.Invoke(this, new(bytes));
     internal void Fail(IOException error) => Failed?.Invoke(this, new(error));
-    public void Dispose()
+    public void Stop()
     {
-        Disposals++;
-        if (DisposeError is { } error)
+        if (StopError is { } error)
         {
             throw error;
         }
     }
+    public void Dispose() => Disposals++;
 }

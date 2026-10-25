@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -5,6 +6,7 @@ namespace Tropicast.Station.Audio.MacOS;
 
 internal sealed class CoreAudioBackend : IMacAudioBackend
 {
+    [ExcludeFromCodeCoverage(Justification = "Calls the native Core Audio library; ParseDevices, which reads its answer, is tested.")]
     public IReadOnlyList<AudioDevice> GetDevices()
     {
         if (!OperatingSystem.IsMacOS())
@@ -60,6 +62,7 @@ internal sealed class CoreAudioBackend : IMacAudioBackend
     public IMacAudioSource Open(AudioDevice device) => new CoreAudioSource(device);
 }
 
+[ExcludeFromCodeCoverage(Justification = "Core Audio capture through the native library: needs macOS audio devices. MacCaptureSession is tested with a fake source.")]
 internal sealed class CoreAudioSource(AudioDevice device) : IMacAudioSource
 {
     private readonly object _sync = new();
@@ -97,25 +100,35 @@ internal sealed class CoreAudioSource(AudioDevice device) : IMacAudioSource
         DataAvailable?.Invoke(this, new(bytes));
     }
 
-    public void Dispose()
+    public void Stop()
+    {
+        if (StopCore() != 0)
+        {
+            throw new IOException("macOS capture could not stop cleanly. Restart the app before retrying.");
+        }
+    }
+
+    /// <summary>Releases the capture without throwing: <see cref="Stop"/> reports a failed stop.</summary>
+    public void Dispose() => StopCore();
+
+    private int StopCore()
     {
         lock (_sync)
         {
-            if (_handle != IntPtr.Zero)
+            if (_handle == IntPtr.Zero)
             {
-                var result = NativeMethods.Stop(_handle);
-                _handle = IntPtr.Zero;
-                GC.KeepAlive(_pcm);
-                GC.KeepAlive(_error);
-                if (result != 0)
-                {
-                    throw new IOException("macOS capture could not stop cleanly. Restart the app before retrying.");
-                }
+                return 0;
             }
+            var result = NativeMethods.Stop(_handle);
+            _handle = IntPtr.Zero;
+            GC.KeepAlive(_pcm);
+            GC.KeepAlive(_error);
+            return result;
         }
     }
 }
 
+[ExcludeFromCodeCoverage(Justification = "P/Invoke declarations of the native Core Audio library.")]
 internal static partial class NativeMethods
 {
     private const string Library = "tropicast_audio";

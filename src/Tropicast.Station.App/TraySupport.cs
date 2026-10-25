@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using Tropicast.Station.Core;
 
 namespace Tropicast.Station.App;
 
@@ -13,6 +15,7 @@ public interface ITraySupport
 /// (KDE, Xfce, Cinnamon, GNOME with an AppIndicator extension…); without one, hiding the window would leave no way back.
 /// Checked once per launch.
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "Asks the desktop's D-Bus whether a tray exists: depends on the desktop session, not on app logic.")]
 internal sealed class TraySupport : ITraySupport
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
@@ -29,13 +32,15 @@ internal sealed class TraySupport : ITraySupport
         Process? process = null;
         try
         {
-            process = Process.Start(new ProcessStartInfo("dbus-send",
+            process = Process.Start(new ProcessStartInfo(SystemCommand.Resolve("dbus-send"),
             [
                 "--session", "--print-reply", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
                 "org.freedesktop.DBus.NameHasOwner", "string:org.kde.StatusNotifierWatcher",
             ])
             {
-                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
             });
             if (process is null)
             {

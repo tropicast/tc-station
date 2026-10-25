@@ -1,12 +1,14 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Text;
+using Tropicast.Station.Core;
 using Tropicast.Station.Core.Profiles;
 
 namespace Tropicast.Station.Infrastructure;
 
 /// <summary>Native credential stores. Linux uses libsecret's secret-tool with secrets on stdin only.</summary>
-public sealed class OsSecretStore : ISecretStore
+public sealed partial class OsSecretStore : ISecretStore
 {
     public Task<string?> GetAsync(Guid profileId, CancellationToken cancellationToken = default)
         => ExecuteAsync(profileId, null, Operation.Get, cancellationToken);
@@ -51,7 +53,7 @@ public sealed class OsSecretStore : ISecretStore
 
     private static async Task<string?> LinuxAsync(string key, string? password, Operation operation, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo("secret-tool")
+        var start = new ProcessStartInfo(SystemCommand.Resolve("secret-tool"))
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -117,6 +119,7 @@ public sealed class OsSecretStore : ISecretStore
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Windows Credential Manager calls: run on Windows only (GitHub's Windows tests).")]
     private static string? Windows(string key, string? password, Operation operation)
     {
         if (operation == Operation.Get)
@@ -153,14 +156,20 @@ public sealed class OsSecretStore : ISecretStore
         }
 
         var blob = Marshal.StringToCoTaskMemUni(password!);
+        var target = Marshal.StringToCoTaskMemUni(key);
+        var userName = Marshal.StringToCoTaskMemUni("source");
         try
         {
             var credential = new Native.Credential
             {
-                Type = 1, TargetName = key, BlobSize = (uint)(password!.Length * 2),
-                Blob = blob, Persist = 2, UserName = "source",
+                Type = 1,
+                TargetName = target,
+                BlobSize = (uint)(password!.Length * 2),
+                Blob = blob,
+                Persist = 2,
+                UserName = userName,
             };
-            if (!Native.CredWrite(ref credential, 0))
+            if (!Native.CredWrite(in credential, 0))
             {
                 throw new SecretStoreException("Windows Credential Manager could not save the password.");
             }
@@ -168,11 +177,14 @@ public sealed class OsSecretStore : ISecretStore
         finally
         {
             Marshal.ZeroFreeCoTaskMemUnicode(blob);
+            Marshal.FreeCoTaskMem(target);
+            Marshal.FreeCoTaskMem(userName);
         }
 
         return null;
     }
 
+    [ExcludeFromCodeCoverage(Justification = "macOS Keychain calls: run on macOS only (GitHub's macOS tests).")]
     private static string? Mac(string key, string? password, Operation operation)
     {
         var service = Encoding.UTF8.GetBytes("Tropicast.Station");
@@ -232,59 +244,61 @@ public sealed class OsSecretStore : ISecretStore
 
     private enum Operation { Get, Set, Delete }
 
-    private static class Native
+    [ExcludeFromCodeCoverage(Justification = "P/Invoke declarations of the OS credential stores.")]
+    private static partial class Native
     {
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        /// <summary>CREDENTIALW, blittable for LibraryImport: the strings are UTF-16 pointers the caller allocates.</summary>
+        [StructLayout(LayoutKind.Sequential)]
         internal struct Credential
         {
             internal uint Flags;
             internal uint Type;
-            internal string TargetName;
-            internal string? Comment;
+            internal IntPtr TargetName;
+            internal IntPtr Comment;
             internal long LastWritten;
             internal uint BlobSize;
             internal IntPtr Blob;
             internal uint Persist;
             internal uint AttributeCount;
             internal IntPtr Attributes;
-            internal string? TargetAlias;
-            internal string UserName;
+            internal IntPtr TargetAlias;
+            internal IntPtr UserName;
         }
 
-        [DllImport("advapi32.dll", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [LibraryImport("advapi32.dll", EntryPoint = "CredReadW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool CredRead(string target, uint type, uint flags, out IntPtr credential);
+        internal static partial bool CredRead(string target, uint type, uint flags, out IntPtr credential);
 
-        [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [LibraryImport("advapi32.dll", EntryPoint = "CredWriteW", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool CredWrite(ref Credential credential, uint flags);
+        internal static partial bool CredWrite(in Credential credential, uint flags);
 
-        [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [LibraryImport("advapi32.dll", EntryPoint = "CredDeleteW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool CredDelete(string target, uint type, uint flags);
+        internal static partial bool CredDelete(string target, uint type, uint flags);
 
-        [DllImport("advapi32.dll")]
-        internal static extern void CredFree(IntPtr credential);
+        [LibraryImport("advapi32.dll")]
+        internal static partial void CredFree(IntPtr credential);
 
         private const string Security = "/System/Library/Frameworks/Security.framework/Security";
-        [DllImport(Security)]
-        internal static extern int SecKeychainFindGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,
+        [LibraryImport(Security)]
+        internal static partial int SecKeychainFindGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,
             uint accountLength, byte[] account, out uint passwordLength, out IntPtr password, out IntPtr item);
 
-        [DllImport(Security)]
-        internal static extern int SecKeychainAddGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,
+        [LibraryImport(Security)]
+        internal static partial int SecKeychainAddGenericPassword(IntPtr keychain, uint serviceLength, byte[] service,
             uint accountLength, byte[] account, uint passwordLength, byte[] password, IntPtr item);
 
-        [DllImport(Security)]
-        internal static extern int SecKeychainItemModifyAttributesAndData(IntPtr item, IntPtr attributes, uint length, byte[] data);
+        [LibraryImport(Security)]
+        internal static partial int SecKeychainItemModifyAttributesAndData(IntPtr item, IntPtr attributes, uint length, byte[] data);
 
-        [DllImport(Security)]
-        internal static extern int SecKeychainItemDelete(IntPtr item);
+        [LibraryImport(Security)]
+        internal static partial int SecKeychainItemDelete(IntPtr item);
 
-        [DllImport(Security)]
-        internal static extern int SecKeychainItemFreeContent(IntPtr attributes, IntPtr data);
+        [LibraryImport(Security)]
+        internal static partial int SecKeychainItemFreeContent(IntPtr attributes, IntPtr data);
 
-        [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
-        internal static extern void CFRelease(IntPtr item);
+        [LibraryImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+        internal static partial void CFRelease(IntPtr item);
     }
 }

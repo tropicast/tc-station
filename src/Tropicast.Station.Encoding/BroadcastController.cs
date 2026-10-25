@@ -560,7 +560,7 @@ public sealed partial class BroadcastController(
         {
             return;
         }
-        StopAsync().GetAwaiter().GetResult();
+        StopAsync(CancellationToken.None).GetAwaiter().GetResult();
         _disposed = true;
         GC.SuppressFinalize(this);
     }

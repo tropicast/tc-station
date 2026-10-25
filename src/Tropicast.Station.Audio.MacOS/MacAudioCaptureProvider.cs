@@ -25,7 +25,7 @@ public sealed class MacAudioCaptureProvider : IAudioCaptureProvider, IDisposable
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 cancellationToken.ThrowIfCancellationRequested();
                 var devices = _backend.GetDevices();
-                _watcher ??= Task.Run(WatchAsync);
+                _watcher ??= Task.Run(WatchAsync, CancellationToken.None);
                 return devices;
             }
         }, cancellationToken);

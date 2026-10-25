@@ -87,10 +87,17 @@ internal sealed class MacCaptureSession : IAudioCaptureSession
         _frames.Writer.TryComplete();
         return _stopTask ??= Task.Run(() =>
         {
-            // Native disposal drains callback queues; never block a callback or UI thread.
-            _source.Dispose();
-            _source.DataAvailable -= OnData;
-            _source.Failed -= OnFailure;
+            // Native stop drains callback queues; never block a callback or UI thread. A failed stop is not hidden.
+            try
+            {
+                _source.Stop();
+            }
+            finally
+            {
+                _source.Dispose();
+                _source.DataAvailable -= OnData;
+                _source.Failed -= OnFailure;
+            }
         });
     }
 

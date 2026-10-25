@@ -180,7 +180,7 @@ public sealed partial class ProfileEditorViewModel(
     private async Task TestAsync(CancellationToken cancellationToken) => await RunAsync(async () =>
     {
         var profile = Draft();
-        string? password = Password.Length == 0 ? null : Password;
+        var password = Password.Length == 0 ? null : Password;
         if (password is null)
         {
             // Never load a stored password into an observable/UI property.
