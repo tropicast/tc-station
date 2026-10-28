@@ -4,7 +4,7 @@ Download the file for your computer, check it, install it, then sign in.
 
 | Computer | File |
 |---|---|
-| Windows 10 (1809+) or 11, x64 | `Tropicast-Station-<version>-win-x64.msix` (plus `tropicast.cer` and `install-windows-msix.ps1` if Windows refuses it) |
+| Windows 10 (1809+) or 11, x64 | From the Microsoft Store, or `Tropicast-Station-<version>-win-x64.msix` (plus `tropicast.cer` and `install-windows-msix.ps1` if Windows refuses it) |
 | Mac with Apple silicon (M1 or later) | `Tropicast-Station-<version>-osx-arm64.dmg` |
 | Mac with an Intel processor | `Tropicast-Station-<version>-osx-x64.dmg` |
 | Linux x86-64 | `Tropicast-Station-<version>-x86_64.AppImage` |
@@ -24,7 +24,9 @@ sha256sum Tropicast-Station-<version>-x86_64.AppImage     # Linux
 
 ## 2. Install
 
-**Windows.** Double-click the `.msix` and choose **Install**. If Windows says the publisher or its
+**Windows.** When the download page sends you to the **Microsoft Store**, choose **Get** (or
+**Install**) there: Windows installs and updates the app, with no certificate step. Otherwise,
+double-click the `.msix` and choose **Install**. If Windows says the publisher or its
 certificate is not trusted (error `0x800B0109` or `0x800B010A`), put the `.msix`, `tropicast.cer`
 and `install-windows-msix.ps1` in one folder, open PowerShell **as administrator** in that folder and run:
 

@@ -248,7 +248,23 @@ Only the latest version is kept, under `releases/tc-station/latest/`:
 
 `platform` is `win-x64`, `osx-arm64`, `osx-x64`, `linux-x64`, `certificate`, `checksums`,
 `script` or `readme`. An asset the script does not know stops the mirror before anything is
-switched. After `manifest.json` is written, objects of the previous version are deleted; the rest of
+switched. The Store package (`…-win-x64-store.msix`, [Microsoft Store](#microsoft-store)) is never
+mirrored.
+
+**With the Microsoft Store** (#102): when the `STORE_PRODUCT_ID` variable is set (the 12-character
+Store ID, the same as for the `store` release job), Windows users install from the Store. The
+`win-x64` entry of `manifest.json` then has no file:
+
+```json
+{"platform": "win-x64", "store": "https://apps.microsoft.com/detail/9NXXXXXXXXXX", "productId": "9NXXXXXXXXXX"}
+```
+
+and the direct `.msix`, `tropicast.cer` and `install-windows-msix.ps1` are not mirrored (an earlier
+version's copies are deleted with the rest). tc-dashboard sends Windows users to the Store page
+(tropicast/tc-dashboard#199); a consumer that reads only `name` and `size` sees no Windows file, as for
+a missing platform. Set the variable once the app is published on the Store. The script refuses an ID
+that is not 12 letters and digits. `tests/scripts/mirror-release.test.sh` (GitLab job
+`mirror-release`) runs the script with stand-ins for `gh` and `aws`, with and without it. After `manifest.json` is written, objects of the previous version are deleted; the rest of
 the bucket (`stations/`, AutoDJ tracks) is never touched. A failed run (storage down, checksum
 mismatch, size check after upload) leaves the previous manifest in place; run it again.
 
@@ -259,6 +275,7 @@ Settings (repository):
 | `STORAGE_S3_ENDPOINT` | variable | `https://fsn1.your-objectstorage.com` |
 | `STORAGE_S3_BUCKET` | variable | `tropicast-tracks` |
 | `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` | secrets | An Object Storage key for this bucket, not tc-dashboard's |
+| `STORE_PRODUCT_ID` | variable | Optional: the app's Microsoft Store ID; set, Windows points to the Store |
 
 Check after a run: `manifest.json` names the new version, and
 `aws --endpoint-url $STORAGE_S3_ENDPOINT s3 ls s3://tropicast-tracks/releases/tc-station/latest/`
