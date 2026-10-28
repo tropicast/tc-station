@@ -246,6 +246,14 @@ jobs:
           if ($shown -ne $env:TC_STORE_PUBLISHER_DISPLAY_NAME) { throw "PublisherDisplayName is $shown." }
           # The direct package keeps its own identity.
           if (-not (Test-Path artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64.msix)) { throw 'The direct MSIX was not produced.' }
+          # A partial Store setup skips only the Store package, with a warning (v0.2.6-rc.1 failed on it).
+          Remove-Item $store
+          $env:TC_STORE_PUBLISHER = $null
+          $env:TC_STORE_PUBLISHER_DISPLAY_NAME = $null
+          pwsh -NoProfile -File ./scripts/package-windows.ps1 -Version $env:TC_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "A partial Store setup must not fail the build (exit $LASTEXITCODE)." }
+          if (Test-Path $store) { throw 'A partial Store setup must not build a Store package.' }
+          if (-not (Test-Path artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64.msix)) { throw 'The direct MSIX was not produced.' }
           $global:LASTEXITCODE = 0
 
       - name: Package MSIX with an untrusted PFX certificate (Windows)

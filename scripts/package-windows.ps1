@@ -34,15 +34,19 @@ $msixVersion = "$Version.0"
 
 $storeValues = @($env:TC_STORE_IDENTITY_NAME, $env:TC_STORE_PUBLISHER, $env:TC_STORE_PUBLISHER_DISPLAY_NAME)
 $storeSet = @($storeValues | Where-Object { $_ }).Count
+# A missing or malformed Store value skips only the Store package, with a warning: the direct package (and the
+# rest of the release) still builds. The release's store job then reports that there is no Store package.
+$storeProblem = $null
 if ($storeSet -notin 0, 3) {
-    throw 'Set all three of TC_STORE_IDENTITY_NAME, TC_STORE_PUBLISHER and TC_STORE_PUBLISHER_DISPLAY_NAME, or none.'
-}
-$store = $storeSet -eq 3
-if ($store) {
+    $storeProblem = 'set all three of TC_STORE_IDENTITY_NAME, TC_STORE_PUBLISHER and TC_STORE_PUBLISHER_DISPLAY_NAME (GitHub variables STORE_IDENTITY_NAME, STORE_PUBLISHER, STORE_PUBLISHER_DISPLAY_NAME), or none'
+} elseif ($storeSet -eq 3 -and $env:TC_STORE_IDENTITY_NAME -notmatch '^[A-Za-z0-9.-]{3,50}$') {
     # Package/Identity/Name: letters, digits, dots and dashes (Partner Center's, e.g. 12345Name.TropicastStation).
-    if ($env:TC_STORE_IDENTITY_NAME -notmatch '^[A-Za-z0-9.-]{3,50}$') { throw 'TC_STORE_IDENTITY_NAME is not a package identity name.' }
-    if ($env:TC_STORE_PUBLISHER -notmatch '^CN=') { throw 'TC_STORE_PUBLISHER must be the CN=… publisher from Partner Center.' }
+    $storeProblem = 'TC_STORE_IDENTITY_NAME is not a package identity name'
+} elseif ($storeSet -eq 3 -and $env:TC_STORE_PUBLISHER -notmatch '^CN=') {
+    $storeProblem = 'TC_STORE_PUBLISHER must be the CN=… publisher from Partner Center'
 }
+if ($storeProblem) { Write-Warning "No Microsoft Store package: $storeProblem." }
+$store = $storeSet -eq 3 -and -not $storeProblem
 
 if (-not (Test-Path (Join-Path $root "artifacts/ffmpeg/$rid/ffmpeg.exe"))) {
     throw "Missing FFmpeg bundle: run scripts/build-ffmpeg.sh $rid first."
