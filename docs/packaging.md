@@ -164,6 +164,70 @@ app (`-p:Version`). The `0.0.0` in `Directory.Build.props`, `Info.plist` and the
 a development placeholder; local and CI builds report it. MSIX versions are `major.minor.patch.0`;
 the pre-release suffix only appears in the release title.
 
+## Microsoft Store
+
+Windows users get the app from the Microsoft Store (#101): the Store signs the package with
+Microsoft's certificate, which every Windows 10/11 machine trusts, and keeps it up to date. No
+certificate to buy, no `.cer` step for users.
+
+**The Store package.** With the three Store identity values set, `scripts/package-windows.ps1` also
+builds `Tropicast-Station-<version>-win-x64-store.msix` from the same files: that identity, and
+**unsigned**, since the Store signs what it distributes. The direct package
+(`…-win-x64.msix`, signed with the PFX) is built as before. The mirror skips the Store package; it is
+attached to the GitHub release for reference.
+
+| Where (GitHub, tropicast/tc-station) | Name | Value |
+|---|---|---|
+| Variable | `STORE_IDENTITY_NAME` | Partner Center › the app › *Product identity* › `Package/Identity/Name` |
+| Variable | `STORE_PUBLISHER` | `Package/Identity/Publisher` (`CN=…`) |
+| Variable | `STORE_PUBLISHER_DISPLAY_NAME` | `Package/Properties/PublisherDisplayName` |
+| Variable | `STORE_PRODUCT_ID` | the Store ID of the app (e.g. `9NXXXXXXXXXX`) |
+| Variable | `STORE_FLIGHT_ID` | optional: the package flight for pre-release tags |
+| Variable | `STORE_COMMIT` | optional: `1` submits for certification at once; otherwise the submission stays a draft |
+| Secret | `STORE_TENANT_ID`, `STORE_SELLER_ID`, `STORE_CLIENT_ID`, `STORE_CLIENT_SECRET` | the Microsoft Entra app that may submit ([below](#microsoft-entra-app-for-submissions)) |
+
+The identity values are not secrets: they are in every published package. Locally, the same values
+go in `TC_STORE_IDENTITY_NAME`, `TC_STORE_PUBLISHER` and `TC_STORE_PUBLISHER_DISPLAY_NAME`; set all
+three or none.
+
+**Submission.** The release workflow's `store` job, after packaging, uploads the Store package with
+the [Microsoft Store Developer CLI](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/commands)
+(`msstore publish --inputFile … --appId $STORE_PRODUCT_ID`):
+
+- a release tag (`v1.2.3`) goes to the public submission; a pre-release tag (`v1.2.3-rc.1`) to the
+  package flight `STORE_FLIGHT_ID`, or nowhere when it is not set;
+- the submission stays a **draft** (`--noCommit`) for review in Partner Center, like the GitHub
+  release, unless `STORE_COMMIT` is `1`; then Microsoft certifies it (hours to a few days) and
+  publishes it;
+- no Store package, no product ID or missing credentials: the job is skipped with a notice and the
+  release goes on.
+
+**First submission (once, by hand).** The CLI only updates an app that has a submission. In Partner
+Center: reserve the name *Tropicast Station*, then fill in the first submission:
+
+- *Pricing and availability*: free; markets; visibility (private while in beta, with a list of
+  testers);
+- *Properties*: category Music, privacy policy `https://app.tropicastradio.com/privacy`;
+- *Age ratings*: the IARC questionnaire;
+- *Packages*: the `-store.msix` of a release (attached to the GitHub release);
+- *Store listing* in English and French: description, at least one screenshot (1366×768 or larger);
+- *Submission options*: why the restricted capability `runFullTrust` is needed, for example "Desktop
+  broadcasting app: captures audio devices and system audio and runs FFmpeg to encode and stream to
+  the user's station." The `microphone` capability is declared too.
+
+Running the Windows App Certification Kit (Windows SDK) on the package before submitting finds most
+certification failures early.
+
+### Microsoft Entra app for submissions
+
+In Partner Center, *Account settings › User management › Microsoft Entra applications*: associate a
+Microsoft Entra tenant with the account if it has none, add an application with the **Manager**
+role, and create a key for it. The tenant ID, client ID and key are `STORE_TENANT_ID`,
+`STORE_CLIENT_ID` and `STORE_CLIENT_SECRET`; the seller ID (*Account settings › Legal info*) is
+`STORE_SELLER_ID`. The key expires: renew it in Partner Center and update the secret. If the account
+cannot add an Entra application, leave the secrets unset and submit the `-store.msix` from the GitHub
+release by hand.
+
 ## Mirror to Object Storage
 
 `mirror-release.yml` copies the latest **published** release to the Object Storage bucket that

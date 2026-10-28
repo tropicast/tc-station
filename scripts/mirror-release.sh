@@ -53,6 +53,8 @@ git -C "$root" show "$tag:docs/install/README.md" > "$files/README.md" 2>/dev/nu
 # Platform and content type of each file; an unknown asset stops the mirror so it is never served unlabelled.
 describe() {
   case "$1" in
+    # The Microsoft Store's package (#101): it is installed from the Store, never downloaded.
+    *-win-x64-store.msix) echo "skip -" ;;
     *-win-x64.msix) echo "win-x64 application/msix" ;;
     *-osx-arm64.dmg) echo "osx-arm64 application/x-apple-diskimage" ;;
     *-osx-x64.dmg) echo "osx-x64 application/x-apple-diskimage" ;;
@@ -69,6 +71,10 @@ describe() {
 for path in "$files"/*; do
   name="$(basename "$path")"
   read -r platform type < <(describe "$name") || { echo "Unknown release asset: $name" >&2; exit 1; }
+  if [[ $platform == skip ]]; then
+    echo "Skipping $name (Microsoft Store package)"
+    continue
+  fi
   size="$(stat -c %s "$path")"
   echo "Uploading $name ($platform, $size bytes)"
   s3 s3 cp --only-show-errors --content-type "$type" "$path" "s3://$STORAGE_S3_BUCKET/$prefix/$name"

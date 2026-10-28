@@ -5,6 +5,12 @@
 #   TC_WINDOWS_PFX_PATH / TC_WINDOWS_PFX_PASSWORD  sign with this certificate; TC_MSIX_PUBLISHER must equal its subject
 #   TC_REQUIRE_TRUSTED_CHAIN=1                     fail when the certificate does not chain to a trusted root (use with a public CA)
 #   -TestSign                                      sign with a throw-away self-signed cert (CI install test only)
+#   TC_MSIX_IDENTITY_NAME / TC_MSIX_PUBLISHER_DISPLAY_NAME   identity of this package (default Tropicast.Station / Tropicast)
+#
+# Microsoft Store (#101): with all three of TC_STORE_IDENTITY_NAME, TC_STORE_PUBLISHER (CN=…) and
+# TC_STORE_PUBLISHER_DISPLAY_NAME, from Partner Center › Product identity, it also builds
+# Tropicast-Station-<version>-win-x64-store.msix from the same files: that identity, and unsigned, as the Store
+# signs what it distributes.
 [CmdletBinding()]
 param(
     [string]$Version = '0.0.0',
@@ -19,8 +25,23 @@ $work = Join-Path $root 'artifacts/package/win-x64'
 $layout = Join-Path $work 'layout'
 $out = Join-Path $root 'artifacts/package'
 $publisher = if ($env:TC_MSIX_PUBLISHER) { $env:TC_MSIX_PUBLISHER } else { 'CN=Tropicast' }
+$identityName = if ($env:TC_MSIX_IDENTITY_NAME) { $env:TC_MSIX_IDENTITY_NAME } else { 'Tropicast.Station' }
+$publisherDisplayName = if ($env:TC_MSIX_PUBLISHER_DISPLAY_NAME) { $env:TC_MSIX_PUBLISHER_DISPLAY_NAME } else { 'Tropicast' }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must be major.minor.patch, got '$Version'." }
+# The Store requires the fourth part to be 0.
 $msixVersion = "$Version.0"
+
+$storeValues = @($env:TC_STORE_IDENTITY_NAME, $env:TC_STORE_PUBLISHER, $env:TC_STORE_PUBLISHER_DISPLAY_NAME)
+$storeSet = @($storeValues | Where-Object { $_ }).Count
+if ($storeSet -notin 0, 3) {
+    throw 'Set all three of TC_STORE_IDENTITY_NAME, TC_STORE_PUBLISHER and TC_STORE_PUBLISHER_DISPLAY_NAME, or none.'
+}
+$store = $storeSet -eq 3
+if ($store) {
+    # Package/Identity/Name: letters, digits, dots and dashes (Partner Center's, e.g. 12345Name.TropicastStation).
+    if ($env:TC_STORE_IDENTITY_NAME -notmatch '^[A-Za-z0-9.-]{3,50}$') { throw 'TC_STORE_IDENTITY_NAME is not a package identity name.' }
+    if ($env:TC_STORE_PUBLISHER -notmatch '^CN=') { throw 'TC_STORE_PUBLISHER must be the CN=… publisher from Partner Center.' }
+}
 
 if (-not (Test-Path (Join-Path $root "artifacts/ffmpeg/$rid/ffmpeg.exe"))) {
     throw "Missing FFmpeg bundle: run scripts/build-ffmpeg.sh $rid first."
@@ -50,15 +71,29 @@ if ($TestSign) {
     Export-Certificate -Cert $cert -FilePath (Join-Path $out 'tropicast-test-signing.cer') | Out-Null
 }
 
-(Get-Content (Join-Path $root 'packaging/windows/AppxManifest.xml') -Raw).
-    Replace('@PUBLISHER@', [Security.SecurityElement]::Escape($publisher)).
-    Replace('@VERSION@', $msixVersion) |
-    Set-Content (Join-Path $layout 'AppxManifest.xml') -Encoding utf8
+$manifestTemplate = Get-Content (Join-Path $root 'packaging/windows/AppxManifest.xml') -Raw
+$makeappx = Find-SdkTool 'makeappx.exe'
+# Packs the layout with this identity.
+function New-Package([string]$path, [string]$name, [string]$packagePublisher, [string]$displayName) {
+    $manifestTemplate.
+        Replace('@IDENTITY_NAME@', [Security.SecurityElement]::Escape($name)).
+        Replace('@PUBLISHER_DISPLAY_NAME@', [Security.SecurityElement]::Escape($displayName)).
+        Replace('@PUBLISHER@', [Security.SecurityElement]::Escape($packagePublisher)).
+        Replace('@VERSION@', $msixVersion) |
+        Set-Content (Join-Path $layout 'AppxManifest.xml') -Encoding utf8
+    Remove-Item $path -Force -ErrorAction SilentlyContinue
+    & $makeappx pack /d $layout /p $path /o
+    if ($LASTEXITCODE -ne 0) { throw 'makeappx failed.' }
+}
+
+if ($store) {
+    $storePackage = Join-Path $out "Tropicast-Station-$Version-$rid-store.msix"
+    New-Package $storePackage $env:TC_STORE_IDENTITY_NAME $env:TC_STORE_PUBLISHER $env:TC_STORE_PUBLISHER_DISPLAY_NAME
+    Write-Output "Built $storePackage (Microsoft Store, unsigned: the Store signs it)"
+}
 
 $package = Join-Path $out "Tropicast-Station-$Version-$rid.msix"
-Remove-Item $package -Force -ErrorAction SilentlyContinue
-& (Find-SdkTool 'makeappx.exe') pack /d $layout /p $package /o
-if ($LASTEXITCODE -ne 0) { throw 'makeappx failed.' }
+New-Package $package $identityName $publisher $publisherDisplayName
 
 $signtool = Find-SdkTool 'signtool.exe'
 if ($TestSign) {

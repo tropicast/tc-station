@@ -184,6 +184,39 @@ jobs:
           $app | Stop-Process -Force
           Remove-AppxPackage $pkg.PackageFullName
 
+      - name: Package the Microsoft Store MSIX (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          # Placeholders in Partner Center's format (#101).
+          TC_STORE_IDENTITY_NAME: 12345TropicastTest.TropicastStation
+          TC_STORE_PUBLISHER: CN=00000000-0000-0000-0000-000000000000
+          TC_STORE_PUBLISHER_DISPLAY_NAME: Tropicast & Test
+        run: |
+          pwsh -NoProfile -File ./scripts/package-windows.ps1 -Version $env:TC_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Store build exited with $LASTEXITCODE." }
+          $store = "artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64-store.msix"
+          if (-not (Test-Path $store)) { throw 'The Store MSIX was not produced.' }
+          # The Store signs on ingestion: the package must reach it unsigned.
+          $signature = (Get-AuthenticodeSignature $store).Status
+          if ($signature -ne 'NotSigned') { throw "The Store MSIX must be unsigned, its signature is $signature." }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $store))
+          try {
+            $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+            [xml]$manifest = $reader.ReadToEnd()
+            $reader.Dispose()
+          } finally { $zip.Dispose() }
+          $identity = $manifest.Package.Identity
+          if ($identity.Name -ne $env:TC_STORE_IDENTITY_NAME) { throw "Identity Name is $($identity.Name)." }
+          if ($identity.Publisher -ne $env:TC_STORE_PUBLISHER) { throw "Identity Publisher is $($identity.Publisher)." }
+          if ($identity.Version -ne "${env:TC_VERSION}.0") { throw "Identity Version is $($identity.Version)." }
+          $shown = $manifest.Package.Properties.PublisherDisplayName
+          if ($shown -ne $env:TC_STORE_PUBLISHER_DISPLAY_NAME) { throw "PublisherDisplayName is $shown." }
+          # The direct package keeps its own identity.
+          if (-not (Test-Path artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64.msix)) { throw 'The direct MSIX was not produced.' }
+          $global:LASTEXITCODE = 0
+
       - name: Package MSIX with an untrusted PFX certificate (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

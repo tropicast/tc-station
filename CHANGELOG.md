@@ -7,6 +7,11 @@ When releasing, rename `Unreleased` to the version (for example `## [0.2.0] - 20
 new empty `Unreleased` section. The release workflow publishes the matching section above the
 auto-generated list of merged pull requests.
 
+## [Unreleased]
+
+### Added
+- Microsoft Store (#101): with the `STORE_*` GitHub variables (Partner Center's product identity), the Windows release also builds `Tropicast-Station-<version>-win-x64-store.msix`, unsigned (the Store signs it), and the new `store` job uploads it to the Store app with the Microsoft Store Developer CLI: release tags to the public submission, pre-release tags to an optional package flight, as a draft for review unless `STORE_COMMIT` is `1`. Without the variables or credentials, releases are unchanged. The mirror skips the Store package. Setup and first submission: docs/packaging.md, *Microsoft Store*.
+
 ## [0.2.5] - 2026-10-28
 
 ### Added

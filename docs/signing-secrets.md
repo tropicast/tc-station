@@ -95,6 +95,20 @@ Verify locally before uploading:
 xcrun notarytool history --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APP_SPECIFIC_PASSWORD"
 ```
 
+## Microsoft Store
+
+The Store signs the package it distributes, so it needs no certificate: the PFX secrets above only
+sign the direct download. The Store build and submission take the GitHub variables and secrets
+listed in [Packaging › Microsoft Store](packaging.md#microsoft-store) (`STORE_*`).
+
+```bash
+gh variable set STORE_IDENTITY_NAME --repo tropicast/tc-station --body "12345Name.TropicastStation"
+gh variable set STORE_PUBLISHER --repo tropicast/tc-station --body "CN=1A2B3C4D-…"
+gh variable set STORE_PUBLISHER_DISPLAY_NAME --repo tropicast/tc-station --body "Your publisher name"
+gh variable set STORE_PRODUCT_ID --repo tropicast/tc-station --body "9NXXXXXXXXXX"
+gh secret set STORE_CLIENT_SECRET --repo tropicast/tc-station      # prompts; same for the other STORE_* secrets
+```
+
 ## Adding them with the GitHub CLI
 
 ```bash
