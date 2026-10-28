@@ -14,6 +14,9 @@ auto-generated list of merged pull requests.
 - Microsoft Store (#101): with the `STORE_*` GitHub variables (Partner Center's product identity), the Windows release also builds `Tropicast-Station-<version>-win-x64-store.msix`, unsigned (the Store signs it), and the new `store` job uploads it to the Store app with the Microsoft Store Developer CLI: release tags to the public submission, pre-release tags to an optional package flight, as a draft for review unless `STORE_COMMIT` is `1`. Without the variables or credentials, releases are unchanged. The mirror skips the Store package. Setup and first submission: docs/packaging.md, *Microsoft Store*.
 - Mirror with the Microsoft Store (#102): with the `STORE_PRODUCT_ID` GitHub variable, `mirror-release.yml` writes the `win-x64` entry of `manifest.json` as the Store page (`store`, `productId`) instead of a file, and no longer mirrors the MSIX, `tropicast.cer` or the install script. The install guide covers installing from the Store. A test (`tests/scripts/mirror-release.test.sh`, GitLab job `mirror-release`) runs the mirror with and without it.
 
+### Fixed
+- A partial or malformed Microsoft Store setup (one or two of the `STORE_IDENTITY_NAME`, `STORE_PUBLISHER`, `STORE_PUBLISHER_DISPLAY_NAME` variables) no longer fails the Windows release (`v0.2.6-rc.1`): `package-windows.ps1` warns and skips only the Store package; the direct MSIX and the setup ZIP still build.
+
 ## [0.2.5] - 2026-10-28
 
 ### Added
