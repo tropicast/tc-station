@@ -79,6 +79,14 @@
               </Border>
               <TextBlock Classes="code" Text="{Binding Broadcast.Elapsed}" VerticalAlignment="Center"
                          AutomationProperties.Name="Elapsed live time" />
+              <Border x:Name="RecordingIndicator" Classes="state live" IsVisible="{Binding Broadcast.IsRecording}"
+                      ToolTip.Tip="{Binding Broadcast.RecordingStatus}">
+                <TextBlock Text="{Binding Broadcast.RecordingLabel}" AutomationProperties.Name="{Binding Broadcast.RecordingLabel}" />
+              </Border>
+              <Border x:Name="RecordingWarning" Classes="state busy" IsVisible="{Binding Broadcast.HasRecordingWarning}"
+                      ToolTip.Tip="{Binding Broadcast.RecordingStatus}">
+                <TextBlock Text="{Binding Broadcast.RecordingLabel}" AutomationProperties.Name="{Binding Broadcast.RecordingStatus}" />
+              </Border>
             </StackPanel>
             <Panel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" ClipToBounds="True">
               <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Broadcast.IsReconnecting}">
@@ -102,7 +110,13 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Panel>
-            <Panel Grid.Column="2">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16">
+              <CheckBox x:Name="RecordBroadcastBox" Content="Record" IsChecked="{Binding Settings.RecordBroadcast}"
+                        IsEnabled="{Binding !Broadcast.IsActive}" VerticalAlignment="Center"
+                        ToolTip.Tip="{Binding Settings.RecordingsFolder, StringFormat='Also save the broadcast to a file in {0}'}"
+                        AutomationProperties.Name="Record this broadcast"
+                        AutomationProperties.HelpText="Also saves the broadcast to a file in the recordings folder (Settings › General)." />
+            <Panel>
               <Button x:Name="GoLiveButton" Classes="accent" Command="{Binding Broadcast.GoLiveCommand}"
                       IsVisible="{Binding !Broadcast.IsActive}" Padding="18,8" FontWeight="SemiBold"
                       AutomationProperties.Name="Go Live"
@@ -122,6 +136,7 @@
                 </StackPanel>
               </Button>
             </Panel>
+            </StackPanel>
           </Grid>
         </Border>
 

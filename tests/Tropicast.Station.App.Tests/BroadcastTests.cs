@@ -78,6 +78,100 @@ public sealed class BroadcastTests
     }
 
     [AvaloniaFact]
+    public async Task Record_box_records_the_broadcast_is_remembered_and_locked_while_live()
+    {
+        var profile = TestProfiles.Valid() with { Name = "Radio Soa" };
+        var recorder = new FakeRecorder();
+        var folders = new FakeFolders();
+        var folder = Path.Combine(Path.GetTempPath(), $"tc-app-recordings-{Guid.NewGuid():N}");
+        using var host = CreateHost(profile, new FakeEncoder(), new Confirmation { Allow = true }, services =>
+        {
+            services.AddSingleton<IBroadcastRecorder>(recorder);
+            services.AddSingleton<IFolderLauncher>(folders);
+        });
+        var window = host.Services.GetRequiredService<MainWindow>();
+        window.Show();
+        var model = host.Services.GetRequiredService<MainViewModel>();
+        var store = host.Services.GetRequiredService<MemoryAppSettings>();
+        using var tray = new BroadcastTray(window, model.Broadcast);
+        await model.Settings.LoadCommand.ExecuteAsync(null);
+        await model.Settings.ChooseRecordingsFolderAsync(folder);
+        await model.Profiles.LoadCommand.ExecuteAsync(null);
+        await model.Audio.RefreshCommand.ExecuteAsync(null);
+        model.Profiles.SelectedProfile = profile;
+        model.Audio.SelectedInput = model.Audio.Inputs[0];
+        var box = window.Find<CheckBox>("RecordBroadcastBox")!;
+        Assert.Equal("Record this broadcast", AutomationProperties.GetName(box));
+        Assert.False(box.IsChecked);
+        box.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(model.Settings.RecordBroadcast);
+        Assert.True(store.Settings.RecordBroadcast);
+        Assert.Equal(folder, store.Settings.RecordingsFolder);
+
+        await model.Broadcast.GoLiveCommand.ExecuteAsync(null);
+        await UntilAsync(() => model.Broadcast.IsRecording);
+        var path = Assert.Single(recorder.Paths);
+        Assert.Equal(folder, Path.GetDirectoryName(path));
+        Assert.StartsWith("Radio Soa-", Path.GetFileName(path), StringComparison.Ordinal);
+        Assert.False(box.IsEnabled);
+        Assert.True(window.Find<Border>("RecordingIndicator")!.IsVisible);
+        Assert.StartsWith("REC 00:00:", model.Broadcast.RecordingLabel, StringComparison.Ordinal);
+        Assert.Contains("recording", Assert.Single(TrayIcon.GetIcons(Application.Current!)!).ToolTipText!, StringComparison.Ordinal);
+        Assert.Contains("REC", tray.Menu.Items.OfType<NativeMenuItem>().First().Header!, StringComparison.Ordinal);
+
+        await model.Broadcast.StopCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, recorder.Session.Disposals);
+        Assert.True(box.IsEnabled);
+        Assert.False(window.Find<Border>("RecordingIndicator")!.IsVisible);
+        Assert.Contains($"saved: {Path.GetFileName(path)}", model.Broadcast.RecordingStatus, StringComparison.Ordinal);
+        Assert.True(window.Find<Button>("OpenRecordingsButton")!.IsEffectivelyVisible);
+        tray.Item("Open recordings folder").Command!.Execute(null);
+        Assert.Equal([folder], folders.Opened);
+
+        // A recording failure is a warning; the broadcast stays live.
+        recorder.StartError = new IOException("Recording could not start: the recordings folder is not writable.");
+        await model.Broadcast.GoLiveCommand.ExecuteAsync(null);
+        await UntilAsync(() => model.Broadcast.HasRecordingWarning);
+        Assert.Equal(BroadcastState.Live, model.Broadcast.State);
+        Assert.True(window.Find<Border>("RecordingWarning")!.IsVisible);
+        Assert.Contains("not writable", model.Broadcast.RecordingStatus, StringComparison.Ordinal);
+        await model.Broadcast.StopCommand.ExecuteAsync(null);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Recording_choice_and_folder_survive_a_restart_and_can_be_reset()
+    {
+        var store = new MemoryAppSettings { Settings = new(RecordBroadcast: false, RecordingsFolder: "/srv/shows") };
+        var folders = new FakeFolders();
+        var settings = new GeneralSettingsViewModel(store, new FixedTray(), folders);
+        settings.RecordBroadcast = true; // Before the saved settings are read: this choice wins.
+        await settings.LoadCommand.ExecuteAsync(null);
+        Assert.True(settings.RecordBroadcast);
+        Assert.Equal("/srv/shows", settings.RecordingsFolder);
+        Assert.False(settings.IsDefaultRecordingsFolder);
+        await UntilAsync(() => store.Settings.RecordBroadcast);
+        settings.OpenRecordingsFolderCommand.Execute(null);
+        Assert.Equal(["/srv/shows"], folders.Opened);
+        Assert.Equal("", settings.FolderError);
+        folders.Fail = true;
+        settings.OpenRecordingsFolderCommand.Execute(null);
+        Assert.Contains("could not be opened", settings.FolderError, StringComparison.Ordinal);
+        await settings.ResetRecordingsFolderCommand.ExecuteAsync(null);
+        Assert.True(settings.IsDefaultRecordingsFolder);
+        Assert.Equal(RecordingFiles.DefaultFolder, settings.RecordingsFolder);
+        Assert.Null(store.Settings.RecordingsFolder);
+        Assert.Equal("", settings.FolderError);
+
+        var restarted = new GeneralSettingsViewModel(new MemoryAppSettings { Settings = new(RecordBroadcast: true) }, new FixedTray());
+        await restarted.LoadCommand.ExecuteAsync(null);
+        Assert.True(restarted.RecordBroadcast);
+        Assert.Equal(RecordingFiles.DefaultFolder, restarted.RecordingsFolder);
+    }
+
+    [AvaloniaFact]
     public async Task Keyboard_can_start_and_stop_the_broadcast()
     {
         var profile = TestProfiles.Valid();
@@ -332,6 +426,42 @@ public sealed class BroadcastTests
             LastClosing = closing;
             return Task.FromResult(Allow);
         }
+    }
+
+    private sealed class FakeRecorder : IBroadcastRecorder
+    {
+        internal List<string> Paths { get; } = [];
+        internal Session Session { get; private set; } = new();
+        internal IOException? StartError { get; set; }
+        public Task<IEncoderSession> StartAsync(string path, EncoderOptions options, CancellationToken cancellationToken = default)
+        {
+            if (StartError is { } error)
+            {
+                return Task.FromException<IEncoderSession>(error);
+            }
+            Paths.Add(path);
+            Session = new();
+            return Task.FromResult<IEncoderSession>(Session);
+        }
+    }
+
+    private sealed class FakeFolders : IFolderLauncher
+    {
+        internal List<string> Opened { get; } = [];
+        internal bool Fail { get; set; }
+        public void Open(string folder)
+        {
+            if (Fail)
+            {
+                throw new IOException("Denied.");
+            }
+            Opened.Add(folder);
+        }
+    }
+
+    private sealed class FixedTray : ITraySupport
+    {
+        public Task<bool> IsAvailableAsync() => Task.FromResult(true);
     }
 
     private sealed class FakeEncoder : IBroadcastEncoder

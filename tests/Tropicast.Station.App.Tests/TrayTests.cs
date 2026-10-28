@@ -108,7 +108,7 @@ public sealed class TrayTests
     }
 
     [AvaloniaFact]
-    public async Task Tray_menu_lists_open_maximize_broadcast_and_quit()
+    public async Task Tray_menu_lists_open_maximize_broadcast_recordings_and_quit()
     {
         var (host, window, tray, _) = await OpenAsync(new AppSettings(KeepInTray: true, TrayNoticeShown: true));
         using (host)
@@ -116,7 +116,8 @@ public sealed class TrayTests
         {
             var headers = tray.Menu.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator)
                 .Select(item => item.Header).ToList();
-            Assert.Equal(["Idle — 00:00:00", "Open Tropicast Station", "Maximize window", "Go Live", "Stop broadcast", "Quit Tropicast Station"],
+            Assert.Equal(["Idle — 00:00:00", "Open Tropicast Station", "Maximize window", "Go Live", "Stop broadcast",
+                "Open recordings folder", "Quit Tropicast Station"],
                 headers);
             Assert.False(tray.Item("Go Live").IsEnabled);
             Assert.False(tray.Item("Stop broadcast").IsEnabled);

@@ -49,6 +49,7 @@ internal static class AppHost
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<AccountViewModel>();
         builder.Services.AddSingleton<IExternalBrowser, ExternalBrowser>();
+        builder.Services.AddSingleton<IFolderLauncher, FolderLauncher>();
         builder.Services.AddSingleton<ProfileEditorViewModel>();
         builder.Services.AddSingleton<AudioDevicesViewModel>();
         builder.Services.AddSingleton<AudioLevelsViewModel>();

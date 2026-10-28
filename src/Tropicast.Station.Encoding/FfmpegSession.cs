@@ -10,7 +10,7 @@ namespace Tropicast.Station.Encoding;
 internal sealed partial class FfmpegSession : IEncoderSession
 {
     private readonly Process _process;
-    private readonly TropicastSourceConnection _connection;
+    private readonly IEncodedSink _sink;
     private readonly EncoderOptions _options;
     private readonly CancellationTokenSource _abort = new();
     private readonly PcmQueue _input;
@@ -24,9 +24,12 @@ internal sealed partial class FfmpegSession : IEncoderSession
     private bool _tokensDisposed;
 
     internal FfmpegSession(Process process, TropicastSourceConnection connection, EncoderOptions options, ILogger? logger = null)
+        : this(process, new SourceSink(connection), options, logger) { }
+
+    internal FfmpegSession(Process process, IEncodedSink sink, EncoderOptions options, ILogger? logger = null)
     {
         _process = process;
-        _connection = connection;
+        _sink = sink;
         _options = options;
         _input = new PcmQueue(options.Format);
         _logger = logger ?? NullLogger.Instance;
@@ -113,11 +116,11 @@ internal sealed partial class FfmpegSession : IEncoderSession
             timeout.CancelAfter(TimeSpan.FromSeconds(10));
             try
             {
-                await _connection.AudioStream.WriteAsync(bytes.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
+                await _sink.WriteAsync(bytes.AsMemory(0, count), timeout.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!_abort.IsCancellationRequested)
             {
-                throw new EncoderException("Tropicast stopped accepting audio for 10 seconds. Publishing stopped.", isTransient: true);
+                throw new EncoderException(_sink.StalledMessage, isTransient: true);
             }
             var snapshot = Snapshot;
             Volatile.Write(ref _snapshot, new(_stopping ? EncoderState.Stopping : EncoderState.Streaming,
@@ -164,7 +167,7 @@ internal sealed partial class FfmpegSession : IEncoderSession
         var feed = FeedAsync();
         var output = PublishAsync();
         var diagnostics = ReadDiagnosticsAsync();
-        var monitor = _connection.MonitorAsync(_abort.Token);
+        var monitor = _sink.MonitorAsync(_abort.Token);
         // Awaited after an abort too: the finally block below ends the process.
         var exit = _process.WaitForExitAsync(CancellationToken.None);
         var tasks = new List<Task> { feed, output, diagnostics, monitor, exit };
@@ -241,11 +244,11 @@ internal sealed partial class FfmpegSession : IEncoderSession
             {
                 try
                 {
-                    await _connection.DisposeAsync().ConfigureAwait(false);
+                    await _sink.DisposeAsync().ConfigureAwait(false);
                 }
                 catch (IOException)
                 {
-                    _failure = new EncoderException("The Tropicast connection could not be released cleanly. Restart the app before retrying.");
+                    _failure = new EncoderException(_sink.ReleaseFailedMessage);
                 }
                 finally
                 {

@@ -1,16 +1,22 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tropicast.Station.Core.Settings;
+using Tropicast.Station.Encoding;
 
 namespace Tropicast.Station.App.ViewModels;
 
-/// <summary>General preferences: whether the app keeps running in the tray, and the accepted terms (<see cref="ConsentViewModel"/>).</summary>
-public sealed partial class GeneralSettingsViewModel(IAppSettingsStore store, ITraySupport tray) : ViewModelBase
+/// <summary>
+/// General preferences: whether the app keeps running in the tray, recording (#100), and the accepted terms
+/// (<see cref="ConsentViewModel"/>).
+/// </summary>
+public sealed partial class GeneralSettingsViewModel(IAppSettingsStore store, ITraySupport tray, IFolderLauncher? folders = null)
+    : ViewModelBase
 {
     private AppSettings _settings = AppSettings.Default;
     private bool _loaded;
     private bool _applying;
     private bool? _choiceBeforeLoad;
+    private bool _recordingTouched;
     private Task _saving = Task.CompletedTask;
     private readonly TaskCompletionSource _stored = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -26,6 +32,18 @@ public sealed partial class GeneralSettingsViewModel(IAppSettingsStore store, IT
 
     public bool TrayNoticeShown => _settings.TrayNoticeShown;
 
+    /// <summary>The "Record this broadcast" box next to Go Live; the last choice is remembered.</summary>
+    [ObservableProperty] public partial bool RecordBroadcast { get; set; }
+
+    /// <summary>Where recordings are saved: the chosen folder, or Music › Tropicast Station.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDefaultRecordingsFolder))]
+    public partial string RecordingsFolder { get; set; } = RecordingFiles.DefaultFolder;
+
+    public bool IsDefaultRecordingsFolder => _settings.RecordingsFolder is null;
+
+    /// <summary>Why the recordings folder could not be shown; empty otherwise.</summary>
+    [ObservableProperty] public partial string FolderError { get; set; } = "";
+
     /// <summary>The accepted terms; read it once <see cref="Stored"/> has completed.</summary>
     public ConsentRecord? Consent => _settings.Consent;
 
@@ -38,6 +56,17 @@ public sealed partial class GeneralSettingsViewModel(IAppSettingsStore store, IT
     {
         _settings = await store.LoadAsync();
         _stored.TrySetResult();
+        _applying = true;
+        RecordingsFolder = _settings.RecordingsFolder ?? RecordingFiles.DefaultFolder;
+        if (!_recordingTouched)
+        {
+            RecordBroadcast = _settings.RecordBroadcast;
+        }
+        _applying = false;
+        if (_recordingTouched)
+        {
+            _ = Save(_settings with { RecordBroadcast = RecordBroadcast });
+        }
         if (_settings.KeepInTray is { } saved && _choiceBeforeLoad is null)
         {
             Apply(saved);
@@ -74,6 +103,58 @@ public sealed partial class GeneralSettingsViewModel(IAppSettingsStore store, IT
         else
         {
             _choiceBeforeLoad = value;
+        }
+    }
+
+    partial void OnRecordBroadcastChanged(bool value)
+    {
+        if (_applying)
+        {
+            return;
+        }
+        if (_stored.Task.IsCompleted)
+        {
+            _ = Save(_settings with { RecordBroadcast = value });
+        }
+        else
+        {
+            // Saved once the settings are read: LoadAsync must not overwrite this choice.
+            _recordingTouched = true;
+        }
+    }
+
+    /// <summary>Saves a folder chosen with the folder picker.</summary>
+    public async Task ChooseRecordingsFolderAsync(string folder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        await Stored;
+        await Save(_settings with { RecordingsFolder = folder });
+        RecordingsFolder = folder;
+        FolderError = "";
+    }
+
+    [RelayCommand]
+    private async Task ResetRecordingsFolderAsync()
+    {
+        await Stored;
+        await Save(_settings with { RecordingsFolder = null });
+        RecordingsFolder = RecordingFiles.DefaultFolder;
+        OnPropertyChanged(nameof(IsDefaultRecordingsFolder));
+        FolderError = "";
+    }
+
+    /// <summary>Shows the recordings folder in the file manager, creating it first.</summary>
+    [RelayCommand]
+    private void OpenRecordingsFolder()
+    {
+        try
+        {
+            folders?.Open(RecordingsFolder);
+            FolderError = "";
+        }
+        catch (IOException)
+        {
+            FolderError = "The recordings folder could not be opened. Check that it exists and that you can write to it, or choose another one.";
         }
     }
 
