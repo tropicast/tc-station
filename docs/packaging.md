@@ -190,9 +190,23 @@ The identity values are not secrets: they are in every published package. Locall
 go in `TC_STORE_IDENTITY_NAME`, `TC_STORE_PUBLISHER` and `TC_STORE_PUBLISHER_DISPLAY_NAME`; set all
 three or none.
 
-**Submission.** The release workflow's `store` job, after packaging, uploads the Store package with
+**Submission: by hand for now.** The `STORE_*` secrets are not set, so the release workflow's
+`store` job skips itself with a notice. For each release, once its GitHub release is published:
+
+1. Download `Tropicast-Station-<version>-win-x64-store.msix` from the GitHub release.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), open *Tropicast Station* › **Start
+   update** (or the pending submission) › **Packages**, remove the previous package and upload the
+   new one. Update *Store listing › What's new in this version* from `CHANGELOG.md` if wanted.
+3. **Submit to the Store.** Microsoft certifies it (hours to a few days), then publishes it; users get
+   the update automatically.
+
+Pre-releases are not uploaded, or only to a package flight (*Package flights*, a list of testers).
+
+**Automatic submission (later).** It needs a Microsoft Entra app the pipeline signs in with
+([below](#microsoft-entra-app-for-submissions)); an individual account may not offer it. With the
+four `STORE_*` secrets and `STORE_PRODUCT_ID` set, the `store` job uploads the Store package with
 the [Microsoft Store Developer CLI](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/commands)
-(`msstore publish --inputFile … --appId $STORE_PRODUCT_ID`):
+(`msstore publish --inputFile … --appId $STORE_PRODUCT_ID`) instead of the steps above:
 
 - a release tag (`v1.2.3`) goes to the public submission; a pre-release tag (`v1.2.3-rc.1`) to the
   package flight `STORE_FLIGHT_ID`, or nowhere when it is not set;
@@ -220,7 +234,7 @@ certification failures early.
 
 ### Microsoft Entra app for submissions
 
-In Partner Center, *Account settings › User management › Microsoft Entra applications*: associate a
+Only for the automatic submission; the Store itself does not need it. In Partner Center, *Account settings › User management › Microsoft Entra applications*: associate a
 Microsoft Entra tenant with the account if it has none, add an application with the **Manager**
 role, and create a key for it. The tenant ID, client ID and key are `STORE_TENANT_ID`,
 `STORE_CLIENT_ID` and `STORE_CLIENT_SECRET`; the seller ID (*Account settings › Legal info*) is
