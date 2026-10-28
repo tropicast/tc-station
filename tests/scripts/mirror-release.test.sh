@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/mirror-release.sh (#102) with stand-ins for gh and aws: a release's assets in a local
+# Tests scripts/mirror-release.sh (#102, #103) with stand-ins for gh and aws: a release's assets in a local
 # folder, a bucket in another. Runs the mirror without and with STORE_PRODUCT_ID and checks what the bucket
 # and manifest.json hold. Needs bash, git, python3, coreutils.
 #
@@ -28,13 +28,16 @@ cp "$root/scripts/mirror-release.sh" "$repo/scripts/mirror-release.sh"
 
 # The release's assets.
 release="$work/release"
-mkdir -p "$release"
-for name in Tropicast-Station-1.2.3-win-x64.msix Tropicast-Station-1.2.3-win-x64-store.msix \
-  Tropicast-Station-1.2.3-osx-arm64.dmg Tropicast-Station-1.2.3-osx-x64.dmg \
-  Tropicast-Station-1.2.3-x86_64.AppImage tropicast.cer; do
-  echo "$name" > "$release/$name"
-done
-(cd "$release" && sha256sum -- * > SHA256SUMS.txt)
+# The release's assets; with "zip", also the setup ZIP (#103).
+make_release() {
+  rm -rf "$release" && mkdir -p "$release"
+  local names=(Tropicast-Station-1.2.3-win-x64.msix Tropicast-Station-1.2.3-win-x64-store.msix
+    Tropicast-Station-1.2.3-osx-arm64.dmg Tropicast-Station-1.2.3-osx-x64.dmg
+    Tropicast-Station-1.2.3-x86_64.AppImage tropicast.cer)
+  [[ ${1:-} == zip ]] && names+=(Tropicast-Station-1.2.3-win-x64-setup.zip)
+  for name in "${names[@]}"; do echo "$name" > "$release/$name"; done
+  (cd "$release" && sha256sum -- * > SHA256SUMS.txt)
+}
 
 # gh: the release is published, not a pre-release; download copies the assets.
 bin="$work/bin"
@@ -84,7 +87,8 @@ latest="$bucket/releases/tc-station/latest"
 has() { [[ -f "$latest/$1" ]]; }
 manifest() { python3 -c "import json,sys; m=json.load(open('$latest/manifest.json')); print($1)"; }
 
-echo "# Without STORE_PRODUCT_ID"
+echo "# A release without the setup ZIP, without STORE_PRODUCT_ID"
+make_release
 mirror env
 check "mirror succeeds" "true"
 check "direct MSIX mirrored" "has Tropicast-Station-1.2.3-win-x64.msix"
@@ -95,11 +99,21 @@ check "manifest: win-x64 is the MSIX file" \
   "[[ \$(manifest \"[f.get('name') for f in m['files'] if f['platform']=='win-x64']\") == \"['Tropicast-Station-1.2.3-win-x64.msix']\" ]]"
 check "manifest: no store entry" "[[ \$(manifest \"any('store' in f for f in m['files'])\") == False ]]"
 
-echo "# With STORE_PRODUCT_ID"
+echo "# With the setup ZIP (#103), without STORE_PRODUCT_ID"
+make_release zip
+mirror env
+check "mirror succeeds" "true"
+check "setup ZIP mirrored" "has Tropicast-Station-1.2.3-win-x64-setup.zip"
+check "bare MSIX not mirrored" "! has Tropicast-Station-1.2.3-win-x64.msix"
+check "certificate and install script still mirrored" "has tropicast.cer && has install-windows-msix.ps1"
+check "manifest: win-x64 is the setup ZIP" \
+  "[[ \$(manifest \"[(f.get('name'), f.get('contentType')) for f in m['files'] if f['platform']=='win-x64']\") == \"[('Tropicast-Station-1.2.3-win-x64-setup.zip', 'application/zip')]\" ]]"
+
+echo "# With the setup ZIP and STORE_PRODUCT_ID"
 mirror env STORE_PRODUCT_ID=9NBLGGH4R315
 check "mirror succeeds" "true"
-check "no MSIX, certificate or install script" \
-  "! has Tropicast-Station-1.2.3-win-x64.msix && ! has tropicast.cer && ! has install-windows-msix.ps1"
+check "no setup ZIP, MSIX, certificate or install script" \
+  "! has Tropicast-Station-1.2.3-win-x64-setup.zip && ! has Tropicast-Station-1.2.3-win-x64.msix && ! has tropicast.cer && ! has install-windows-msix.ps1"
 check "Store package not mirrored" "! has Tropicast-Station-1.2.3-win-x64-store.msix"
 check "macOS and Linux kept" "has Tropicast-Station-1.2.3-osx-arm64.dmg && has Tropicast-Station-1.2.3-x86_64.AppImage"
 check "manifest: win-x64 points to the Store" \

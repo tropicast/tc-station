@@ -52,6 +52,8 @@ mkdir -p "$files"
 echo "Downloading the assets of $tag"
 gh release download "$tag" --repo "$repo" --dir "$files"
 (cd "$files" && sha256sum --check --strict SHA256SUMS.txt)
+has_setup=
+if compgen -G "$files/*-win-x64-setup.zip" > /dev/null; then has_setup=1; fi
 
 # From the tagged commit; README.md from main when the tag predates it. The MSIX install script only
 # serves the direct download, not the Store.
@@ -67,8 +69,11 @@ describe() {
   case "$1" in
     # The Microsoft Store's package (#101): it is installed from the Store, never downloaded.
     *-win-x64-store.msix) echo "skip -" ;;
-    # With the Store (#102), Windows users install from it: no direct MSIX or certificate.
-    *-win-x64.msix | tropicast.cer) if [[ -n $store_id ]]; then echo "skip -"; else windows "$1"; fi ;;
+    # With the Store (#102), Windows users install from it: no setup ZIP, direct MSIX or certificate.
+    # Without it, the setup ZIP (#103) is the Windows download; the bare MSIX only when a release has no ZIP.
+    *-win-x64-setup.zip) if [[ -n $store_id ]]; then echo "skip -"; else echo "win-x64 application/zip"; fi ;;
+    *-win-x64.msix) if [[ -n $store_id || -n $has_setup ]]; then echo "skip -"; else echo "win-x64 application/msix"; fi ;;
+    tropicast.cer) if [[ -n $store_id ]]; then echo "skip -"; else echo "certificate application/pkix-cert"; fi ;;
     *-osx-arm64.dmg) echo "osx-arm64 application/x-apple-diskimage" ;;
     *-osx-x64.dmg) echo "osx-x64 application/x-apple-diskimage" ;;
     *-x86_64.AppImage) echo "linux-x64 application/vnd.appimage" ;;
@@ -78,19 +83,13 @@ describe() {
     *) return 1 ;;
   esac
 }
-windows() {
-  case "$1" in
-    tropicast.cer) echo "certificate application/pkix-cert" ;;
-    *) echo "win-x64 application/msix" ;;
-  esac
-}
 
 : > "$work/entries.tsv"
 for path in "$files"/*; do
   name="$(basename "$path")"
   read -r platform type < <(describe "$name") || { echo "Unknown release asset: $name" >&2; exit 1; }
   if [[ $platform == skip ]]; then
-    echo "Skipping $name (Windows installs from the Microsoft Store)"
+    echo "Skipping $name (not served)"
     continue
   fi
   size="$(stat -c %s "$path")"

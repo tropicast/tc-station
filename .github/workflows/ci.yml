@@ -184,6 +184,37 @@ jobs:
           $app | Stop-Process -Force
           Remove-AppxPackage $pkg.PackageFullName
 
+      - name: Install from the setup ZIP (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TC_SETUP_NO_PAUSE: '1'
+        run: |
+          # The test-signed build above also made the setup ZIP (#103); its certificate is trusted already.
+          $zip = "artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64-setup.zip"
+          if (-not (Test-Path $zip)) { throw 'The setup ZIP was not produced.' }
+          # A space in the path, as in "Downloads\Tropicast Station".
+          $dir = Join-Path $env:RUNNER_TEMP 'tc setup'
+          Expand-Archive $zip $dir -Force
+          foreach ($file in 'Install Tropicast Station.cmd', 'install-windows-msix.ps1', 'tropicast.cer', 'README.txt',
+              "Tropicast-Station-${env:TC_VERSION}-win-x64.msix") {
+            if (-not (Test-Path -LiteralPath (Join-Path $dir $file))) { throw "The setup ZIP is missing $file." }
+          }
+          Get-AppxPackage Tropicast.Station | Remove-AppxPackage
+          & cmd.exe /d /c (Join-Path $dir 'Install Tropicast Station.cmd')
+          if ($LASTEXITCODE -ne 0) { throw "The launcher exited with $LASTEXITCODE." }
+          $pkg = Get-AppxPackage Tropicast.Station
+          if (-not $pkg) { throw 'The launcher did not install the app.' }
+          Remove-AppxPackage $pkg.PackageFullName
+          # Double-clicked inside the ZIP, Windows copies only the launcher to a temporary folder: it must refuse.
+          $lone = Join-Path $env:RUNNER_TEMP 'tc lone'
+          New-Item -ItemType Directory -Force $lone | Out-Null
+          Copy-Item -LiteralPath (Join-Path $dir 'Install Tropicast Station.cmd') $lone
+          & cmd.exe /d /c (Join-Path $lone 'Install Tropicast Station.cmd')
+          if ($LASTEXITCODE -eq 0) { throw 'The launcher must refuse to run outside the extracted ZIP.' }
+          if (Get-AppxPackage Tropicast.Station) { throw 'Nothing may be installed from outside the ZIP.' }
+          $global:LASTEXITCODE = 0
+
       - name: Package the Microsoft Store MSIX (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

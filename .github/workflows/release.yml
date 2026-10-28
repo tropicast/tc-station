@@ -154,6 +154,7 @@ jobs:
             artifacts/package/*.AppImage
             artifacts/package/*.dmg
             artifacts/package/*.msix
+            artifacts/package/*-setup.zip
           if-no-files-found: error
 
   store:

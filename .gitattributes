@@ -1,4 +1,7 @@
 * text=auto eol=lf
+# Windows batch files need CRLF line endings.
+*.cmd text eol=crlf
+packaging/windows/README.txt text eol=crlf
 *.ico binary
 *.png binary
 graphify-out/graph.json merge=graphify

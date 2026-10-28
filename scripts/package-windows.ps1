@@ -1,4 +1,5 @@
-# Builds artifacts/package/Tropicast-Station-<version>-win-x64.msix
+# Builds artifacts/package/Tropicast-Station-<version>-win-x64.msix and, once it is signed, the setup ZIP
+# Tropicast-Station-<version>-win-x64-setup.zip (#103: extract, double-click "Install Tropicast Station").
 # Requires the FFmpeg bundle (scripts/build-ffmpeg.sh win-x64) and the Windows SDK (makeappx/signtool).
 #
 # Signing (an MSIX cannot be installed unsigned):
@@ -128,3 +129,20 @@ if (-not $TestSign) {
     }
 }
 Write-Output "Built $package"
+
+# The setup ZIP (#103): the signed package, its certificate (public part, from the package's own signature, so it
+# always matches), the install script and a double-click launcher. Extract, double-click, accept the prompt.
+$setup = Join-Path $work 'setup'
+New-Item -ItemType Directory -Force $setup | Out-Null
+Copy-Item $package $setup
+$signer = (Get-AuthenticodeSignature -FilePath $package).SignerCertificate
+if (-not $signer) { throw "$package has no readable signature." }
+Export-Certificate -Cert $signer -FilePath (Join-Path $setup 'tropicast.cer') | Out-Null
+Copy-Item (Join-Path $root 'scripts/install-windows-msix.ps1') $setup
+Copy-Item (Join-Path $root 'packaging/windows/Install Tropicast Station.cmd') $setup
+(Get-Content (Join-Path $root 'packaging/windows/README.txt') -Raw).Replace('@VERSION@', $Version) |
+    Set-Content (Join-Path $setup 'README.txt') -NoNewline -Encoding utf8
+$zip = Join-Path $out "Tropicast-Station-$Version-$rid-setup.zip"
+Remove-Item $zip -Force -ErrorAction SilentlyContinue
+Compress-Archive -Path (Join-Path $setup '*') -DestinationPath $zip
+Write-Output "Built $zip"

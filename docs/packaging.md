@@ -6,7 +6,7 @@ source-built LGPL FFmpeg, its corresponding sources and full license texts, and
 
 | Platform | Package | Script | Runtime ID |
 |----------|---------|--------|------------|
-| Windows 10 1809+ | `Tropicast-Station-<v>-win-x64.msix` | `scripts/package-windows.ps1` | `win-x64` |
+| Windows 10 1809+ | `Tropicast-Station-<v>-win-x64.msix`, and the setup ZIP `…-win-x64-setup.zip` | `scripts/package-windows.ps1` | `win-x64` |
 | Linux x86-64 | `Tropicast-Station-<v>-x86_64.AppImage` | `scripts/package-linux.sh` | `linux-x64` |
 | macOS 13+ Apple Silicon | `Tropicast-Station-<v>-osx-arm64.dmg` | `scripts/package-macos.sh osx-arm64` | `osx-arm64` |
 | macOS 13+ Intel | `Tropicast-Station-<v>-osx-x64.dmg` | `scripts/package-macos.sh osx-x64` | `osx-x64` |
@@ -52,6 +52,18 @@ Without signing configuration the packages are still produced, but:
 - **AppImage** needs no signing.
 
 ## Installing a self-signed MSIX (Windows)
+
+**For users: the setup ZIP (#103).** Once the MSIX is signed, `package-windows.ps1` also builds
+`Tropicast-Station-<v>-win-x64-setup.zip`: the MSIX, `tropicast.cer` (exported from the package's own
+signature, so it always matches), `install-windows-msix.ps1`, the launcher
+`Install Tropicast Station.cmd` and a `README.txt`. Users extract it and double-click the launcher: it
+runs `install-windows-msix.ps1 -Setup`, which takes the files next to it, asks Windows for
+administrator permission (one prompt), trusts the certificate in `LocalMachine\TrustedPeople` and
+installs the app; an error stays on screen. Started from inside the ZIP (only the launcher is there),
+it says to extract first. `TC_SETUP_NO_PAUSE=1` skips the pauses (CI). The release attaches the ZIP;
+the mirror serves it as the Windows download when the Store is not set up. An unsigned build has no
+ZIP. The steps below are the manual path.
+
 
 Use this for pre-releases signed with a self-signed or private-CA certificate. Windows blocks the
 install until the certificate is trusted **machine-wide**. Importing the PFX into your personal
@@ -255,7 +267,7 @@ Only the latest version is kept, under `releases/tc-station/latest/`:
 
 | Key | Content |
 |---|---|
-| `Tropicast-Station-<v>-*.msix`, `.dmg`, `.AppImage`, `tropicast.cer`, `SHA256SUMS.txt` | The release assets, checked against `SHA256SUMS.txt` first |
+| `Tropicast-Station-<v>-win-x64-setup.zip` (else the `.msix`), `.dmg`, `.AppImage`, `tropicast.cer`, `SHA256SUMS.txt` | The release assets, checked against `SHA256SUMS.txt` first. With a setup ZIP (#103), it is the `win-x64` download and the bare `.msix` is not mirrored |
 | `install-windows-msix.ps1` | From the release's tagged commit |
 | `README.md` | [`docs/install/README.md`](install/README.md) of the tagged commit (`main` when the tag has none): install and troubleshooting |
 | `manifest.json` | Written last; `version`, `tag`, `mirroredAt` and per file `name`, `platform`, `contentType`, `size`, `sha256` |
