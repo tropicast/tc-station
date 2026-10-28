@@ -64,7 +64,7 @@ Tick **Record** next to Go Live (or **Settings › General › Record broadcasts
 - **Format**: the codec and bitrate of the main stream (MP3, or Opus in an `.opus` Ogg file), so the file sounds like what listeners heard. It has its own FFmpeg fed from the same capture, with the same fade in and fade out. Encoding a second time costs a little CPU. In exchange, the file keeps the audio captured while a stream reconnects, and the recording does not depend on the server.
 - **When**: the recording starts once the broadcast is live, not while it is connecting. A broadcast that never goes live records nothing. Stop, quitting the app and a fatal error close the file cleanly. Each chunk FFmpeg writes is handed to the operating system at once, and MP3 and Ogg are made of independent frames, so a crash leaves a playable file up to that point.
 - **Failures**: a folder that is not writable, a full disk or a recording encoder failure stop only the recording. The Go Live bar shows **Recording stopped** (details on hover and under Broadcast › Status) and the broadcast keeps running.
-- **Indicator**: **REC** with the time and size in the Go Live bar, and in the tray menu and tooltip.
+- **Indicator**: **REC** with the time and size in the Go Live bar, in place of the live time while the recording runs, and in the tray menu and tooltip.
 - **Logs**: recording started, saved and failed, with the error type. No file name or path (it can contain the user's name), and no audio.
 
 ## Connection profiles

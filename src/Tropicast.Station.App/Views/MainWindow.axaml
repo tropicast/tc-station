@@ -77,7 +77,9 @@
                 <TextBlock x:Name="BroadcastState" Text="{Binding Broadcast.StateLabel}"
                            AutomationProperties.Name="{Binding Broadcast.StateLabel}" />
               </Border>
-              <TextBlock Classes="code" Text="{Binding Broadcast.Elapsed}" VerticalAlignment="Center"
+              <!-- While recording, the REC badge carries the time (and size): one clock, not two. -->
+              <TextBlock x:Name="ElapsedTime" Classes="code" Text="{Binding Broadcast.Elapsed}" VerticalAlignment="Center"
+                         IsVisible="{Binding !Broadcast.IsRecording}"
                          AutomationProperties.Name="Elapsed live time" />
               <Border x:Name="RecordingIndicator" Classes="state live" IsVisible="{Binding Broadcast.IsRecording}"
                       ToolTip.Tip="{Binding Broadcast.RecordingStatus}">

@@ -117,6 +117,8 @@ public sealed class BroadcastTests
         Assert.False(box.IsEnabled);
         Assert.True(window.Find<Border>("RecordingIndicator")!.IsVisible);
         Assert.StartsWith("REC 00:00:", model.Broadcast.RecordingLabel, StringComparison.Ordinal);
+        // The REC badge replaces the live time: one clock in the bar.
+        Assert.False(window.Find<TextBlock>("ElapsedTime")!.IsVisible);
         Assert.Contains("recording", Assert.Single(TrayIcon.GetIcons(Application.Current!)!).ToolTipText!, StringComparison.Ordinal);
         Assert.Contains("REC", tray.Menu.Items.OfType<NativeMenuItem>().First().Header!, StringComparison.Ordinal);
 
