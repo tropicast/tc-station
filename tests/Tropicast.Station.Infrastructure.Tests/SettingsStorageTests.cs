@@ -22,6 +22,11 @@ public sealed class SettingsStorageTests
             await store.SaveAsync(new AppSettings(KeepInTray: true, TrayNoticeShown: true, Consent: consent), Token);
 
             Assert.Equal(consent, (await new JsonAppSettingsStore(directory).LoadAsync(Token)).Consent);
+
+            // The recording choice and folder (#100).
+            var recording = new AppSettings(KeepInTray: true, Consent: consent, RecordBroadcast: true, RecordingsFolder: "/srv/shows");
+            await store.SaveAsync(recording, Token);
+            Assert.Equal(recording, await new JsonAppSettingsStore(directory).LoadAsync(Token));
         }
         finally
         {

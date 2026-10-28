@@ -29,6 +29,7 @@ Icecast server.
   Windows WASAPI loopback, Linux PulseAudio/PipeWire monitors, macOS ScreenCaptureKit system audio.
 - MP3 and Ogg Opus from one capture, each stream reconnecting on its own with backoff.
 - Peak and RMS meters, clipping and silence warnings.
+- Record the broadcast to a local MP3 or Opus file while it goes out.
 - Tray icon with live status; quitting a live broadcast asks first.
 - Manual Icecast connection profiles, passwords in the OS credential store.
 - Credential-safe logs and a diagnostics export.
@@ -93,7 +94,7 @@ Dependencies point inward: `App` → `Audio` / `Encoding` / `Infrastructure` →
 
 | Topic                                                       | Covers                                                                  |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [Broadcasting](docs/reference/broadcasting.md)              | Tropicast account, Go Live / Stop, reconnect, tray, connection profiles |
+| [Broadcasting](docs/reference/broadcasting.md)              | Tropicast account, Go Live / Stop, reconnect, recording, tray, profiles |
 | [Audio capture and levels](docs/reference/audio.md)         | Sources per OS, preview, hardware qualification, meters and warnings    |
 | [FFmpeg / Icecast publishing](docs/reference/publishing.md) | Encoder sessions, source handshake, bundled FFmpeg and its licenses     |
 | [Logging and diagnostics](docs/reference/diagnostics.md)    | Log files, what is never logged, diagnostics export                     |

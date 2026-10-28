@@ -124,6 +124,13 @@
             <TextBlock x:Name="OutputStatus" Text="{Binding Broadcast.OutputStatus}" TextWrapping="Wrap"
                        IsVisible="{Binding Broadcast.HasOutputStatus}" AutomationProperties.Name="{Binding Broadcast.OutputStatus}" />
             <TextBlock Classes="muted" Text="{Binding Broadcast.Diagnostics}" AutomationProperties.Name="{Binding Broadcast.Diagnostics}" />
+            <DockPanel IsVisible="{Binding Broadcast.HasRecordingStatus}" LastChildFill="True">
+              <Button x:Name="OpenRecordingsButton" DockPanel.Dock="Right" Content="Open recordings folder" Margin="12,0,0,0"
+                      Command="{Binding Broadcast.OpenRecordingsFolderCommand}" VerticalAlignment="Center"
+                      AutomationProperties.Name="Open recordings folder" />
+              <TextBlock x:Name="RecordingStatus" Text="{Binding Broadcast.RecordingStatus}" TextWrapping="Wrap" VerticalAlignment="Center"
+                         AutomationProperties.Name="{Binding Broadcast.RecordingStatus}" />
+            </DockPanel>
           </StackPanel>
         </c:SettingsCard>
       </StackPanel>

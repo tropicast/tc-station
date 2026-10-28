@@ -16,6 +16,28 @@
           </c:SettingRow>
         </c:SettingsCard>
       </StackPanel>
+      <StackPanel Classes="group" Spacing="8">
+        <TextBlock Classes="cardTitle" Text="Recording" />
+        <c:SettingsCard>
+          <c:SettingRow Title="Record broadcasts" Description="Also save each broadcast to a file. The Record box next to Go Live does the same.">
+            <ToggleSwitch x:Name="RecordBroadcastToggle" IsChecked="{Binding RecordBroadcast}" OnContent="" OffContent=""
+                          AutomationProperties.Name="Record broadcasts" />
+          </c:SettingRow>
+          <c:SettingRow Title="Recordings folder" Description="{Binding RecordingsFolder}">
+            <StackPanel Classes="actions" Orientation="Horizontal" Spacing="8">
+              <Button x:Name="ChooseRecordingsFolderButton" Content="Change…" Click="OnChooseRecordingsFolder"
+                      AutomationProperties.Name="Change the recordings folder" />
+              <Button Content="Use default" Command="{Binding ResetRecordingsFolderCommand}" IsVisible="{Binding !IsDefaultRecordingsFolder}"
+                      AutomationProperties.Name="Use the default recordings folder" />
+              <Button x:Name="OpenRecordingsFolderButton" Content="Open" Command="{Binding OpenRecordingsFolderCommand}"
+                      AutomationProperties.Name="Open recordings folder" />
+            </StackPanel>
+          </c:SettingRow>
+        </c:SettingsCard>
+        <TextBlock x:Name="RecordingsFolderError" Classes="muted" Text="{Binding FolderError}" Margin="4,0" TextWrapping="Wrap"
+                   IsVisible="{Binding FolderError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   AutomationProperties.Name="{Binding FolderError}" />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

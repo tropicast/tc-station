@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -13,12 +14,14 @@ public sealed partial class BroadcastViewModel : ViewModelBase, IDisposable
     private readonly ProfileEditorViewModel _profiles;
     private readonly AudioDevicesViewModel _audio;
     private readonly AccountViewModel _account;
+    private readonly GeneralSettingsViewModel _settings;
     private bool _disposed;
     private bool _confirming;
 
     public BroadcastViewModel(BroadcastController controller, IBroadcastConfirmation confirmation,
-        ProfileEditorViewModel profiles, AudioDevicesViewModel audio, AccountViewModel account)
+        ProfileEditorViewModel profiles, AudioDevicesViewModel audio, AccountViewModel account, GeneralSettingsViewModel settings)
     {
+        _settings = settings;
         _controller = controller;
         _confirmation = confirmation;
         _profiles = profiles;
@@ -50,9 +53,20 @@ public sealed partial class BroadcastViewModel : ViewModelBase, IDisposable
     /// <summary>One line per published stream while more than one is configured, e.g. "MP3 /x/live.mp3: Live".</summary>
     [ObservableProperty] public partial string OutputStatus { get; set; } = "";
     public bool HasOutputStatus => OutputStatus.Length > 0;
+    /// <summary>The recording is being written: the Go Live bar and the tray show it.</summary>
+    [ObservableProperty] public partial bool IsRecording { get; set; }
+    /// <summary>Time and size of the recording, e.g. "REC 00:12:34 · 11.8 MB".</summary>
+    [ObservableProperty] public partial string RecordingLabel { get; set; } = "";
+    /// <summary>The recording stopped or could not start; the broadcast goes on.</summary>
+    [ObservableProperty] public partial bool HasRecordingWarning { get; set; }
+    /// <summary>What happened to this broadcast's recording; empty when none was asked for.</summary>
+    [ObservableProperty] public partial string RecordingStatus { get; set; } = "";
+    public bool HasRecordingStatus => RecordingStatus.Length > 0;
+    public IRelayCommand OpenRecordingsFolderCommand => _settings.OpenRecordingsFolderCommand;
     public string StateLabel => State.ToString();
     public string ActionLabel => IsActive ? "Stop broadcast" : "Go Live";
-    public string TrayLabel => $"Tropicast Station — {StateLabel} ({Elapsed}){(IsReconnecting ? $" — {ReconnectStatus}" : "")}";
+    public string TrayLabel => $"Tropicast Station — {StateLabel} ({Elapsed}){(IsRecording ? " — recording" : "")}"
+        + (IsReconnecting ? $" — {ReconnectStatus}" : "");
     public bool HasActiveBroadcast => _controller.Snapshot.IsActive;
     public string StreamSettings => UseStation
         ? _account.SelectedStation is { } station
@@ -84,7 +98,8 @@ public sealed partial class BroadcastViewModel : ViewModelBase, IDisposable
         var target = TargetId!.Value;
         var device = (_audio.SelectedInput ?? _audio.SelectedOutput)!;
         SetLocked(true);
-        await _controller.StartAsync(target, device.Id);
+        await _controller.StartAsync(target, device.Id,
+            recordingFolder: _settings.RecordBroadcast ? _settings.RecordingsFolder : null);
         ApplySnapshot();
     }
 
@@ -174,6 +189,7 @@ public sealed partial class BroadcastViewModel : ViewModelBase, IDisposable
             ? string.Join(Environment.NewLine, outputs.Select(o => $"{o.Codec} {o.Mount}: {o.State} — {o.Message}"))
             : "";
         OnPropertyChanged(nameof(HasOutputStatus));
+        ApplyRecording(snapshot.Recording);
         Elapsed = $"{(int)snapshot.Elapsed.TotalHours:00}:{snapshot.Elapsed.Minutes:00}:{snapshot.Elapsed.Seconds:00}";
         SetLocked(IsActive);
         OnPropertyChanged(nameof(StateLabel));
@@ -181,6 +197,20 @@ public sealed partial class BroadcastViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(TrayLabel));
         NotifyCommands();
     }
+
+    private void ApplyRecording(RecordingSnapshot? recording)
+    {
+        IsRecording = recording?.State == RecordingState.Recording;
+        HasRecordingWarning = recording?.State == RecordingState.Failed;
+        RecordingLabel = recording is { State: RecordingState.Recording } r
+            ? $"REC {(int)r.Elapsed.TotalHours:00}:{r.Elapsed.Minutes:00}:{r.Elapsed.Seconds:00} · {Megabytes(r.Bytes)}"
+            : HasRecordingWarning ? "Recording stopped" : "";
+        RecordingStatus = recording?.Message ?? "";
+        OnPropertyChanged(nameof(HasRecordingStatus));
+    }
+
+    private static string Megabytes(long bytes)
+        => string.Create(CultureInfo.CurrentCulture, $"{bytes / 1_000_000.0:0.0} MB");
 
     private void OnSelectionChanged(object? sender, PropertyChangedEventArgs e)
     {

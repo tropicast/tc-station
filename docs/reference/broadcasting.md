@@ -56,6 +56,17 @@ Auth failures, TLS cert/config failures, occupied mounts, other HTTP 4xx, invali
 
 UI + controller snapshot expose count of **successful reconnects** and cumulative **downtime after first Live**, incl. reconnect handshakes + waiting for audio. Counters keep last session values after Stop, reset on next Go Live. Initial connection wait ≠ live downtime.
 
+### Recording
+
+Tick **Record** next to Go Live (or **Settings › General › Record broadcasts**) to also save the broadcast to a file (#100). The last choice is remembered. The box is locked while a broadcast is active.
+
+- **File**: in the recordings folder, by default `Music/Tropicast Station` (the platform's Music folder). **Change…** picks another local folder, **Use default** goes back, **Open** shows it in the file manager (also in the tray menu and under Broadcast › Status after a broadcast). Each broadcast gets a new file named after the station and the local start time, for example `Radio Soa-2026-10-28T19-30.mp3`; ` (2)`, ` (3)`… is added when the name is taken. A recording is never replaced.
+- **Format**: the codec and bitrate of the main stream (MP3, or Opus in an `.opus` Ogg file), so the file sounds like what listeners heard. It has its own FFmpeg fed from the same capture, with the same fade in and fade out. Encoding a second time costs a little CPU. In exchange, the file keeps the audio captured while a stream reconnects, and the recording does not depend on the server.
+- **When**: the recording starts once the broadcast is live, not while it is connecting. A broadcast that never goes live records nothing. Stop, quitting the app and a fatal error close the file cleanly. Each chunk FFmpeg writes is handed to the operating system at once, and MP3 and Ogg are made of independent frames, so a crash leaves a playable file up to that point.
+- **Failures**: a folder that is not writable, a full disk or a recording encoder failure stop only the recording. The Go Live bar shows **Recording stopped** (details on hover and under Broadcast › Status) and the broadcast keeps running.
+- **Indicator**: **REC** with the time and size in the Go Live bar, in place of the live time while the recording runs, and in the tray menu and tooltip.
+- **Logs**: recording started, saved and failed, with the error type. No file name or path (it can contain the user's name), and no audio.
+
 ## Connection profiles
 
 Profile = name, hostname/IP (no scheme/port), port, mount path (e.g. `/live.mp3`), source username (`source` default), password, TLS choice, content type. Each profile also saves **MP3 bitrate** (64/96/128/192/320 kbps), **sample rate** (44100/48000 Hz), **channels** (1 mono / 2 stereo). Defaults 128 kbps, 44100 Hz, stereo. Existing profiles lacking these fields load with defaults; explicitly invalid values reported as corrupt/invalid, not silently replaced.

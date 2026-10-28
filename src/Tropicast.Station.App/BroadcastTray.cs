@@ -11,7 +11,7 @@ namespace Tropicast.Station.App;
 
 /// <summary>
 /// The tray (Windows, Linux) or menu-bar (macOS) icon: live state, and a menu to open or maximize the window,
-/// go live or stop, and quit. A left click brings the window to the front or hides it.
+/// go live or stop, open the recordings folder, and quit. A left click brings the window to the front or hides it.
 /// </summary>
 internal sealed class BroadcastTray : IDisposable
 {
@@ -41,6 +41,7 @@ internal sealed class BroadcastTray : IDisposable
                 new NativeMenuItemSeparator(),
                 _goLive,
                 _stop,
+                new NativeMenuItem("Open recordings folder") { Command = model.OpenRecordingsFolderCommand },
                 new NativeMenuItemSeparator(),
                 new NativeMenuItem("Quit Tropicast Station") { Command = new RelayCommand(window.Quit) },
             },
@@ -72,7 +73,7 @@ internal sealed class BroadcastTray : IDisposable
     private void Update()
     {
         _tray.ToolTipText = _model.TrayLabel;
-        _state.Header = $"{_model.StateLabel} — {_model.Elapsed}";
+        _state.Header = $"{_model.StateLabel} — {_model.Elapsed}" + (_model.RecordingLabel.Length > 0 ? $" — {_model.RecordingLabel}" : "");
         _goLive.IsEnabled = _model.GoLiveCommand.CanExecute(null);
         _stop.IsEnabled = _model.StopCommand.CanExecute(null);
         _tray.Icon = _model.State is BroadcastState.Live or BroadcastState.Reconnecting ? _liveIcon : _idleIcon;

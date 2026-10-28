@@ -11,6 +11,7 @@ auto-generated list of merged pull requests.
 
 ### Added
 - Settings › About links to the Tropicast website (tropicast/tc-landing#9).
+- **Record** box next to Go Live (#100): also saves the broadcast to an MP3 or Opus file in the recordings folder (Music › Tropicast Station by default, configurable in Settings › General). The recording keeps the audio captured during reconnects; a recording failure never stops the broadcast. REC indicator in the Go Live bar and the tray, and an **Open recordings folder** action.
 
 ### Changed
 - The app runs `secret-tool`, `pactl`, `parec` and `dbus-send` from the system directories only (`/usr/bin`, `/bin`, `/usr/local/bin`, NixOS's `/run/current-system/sw/bin`), never through `PATH` (#99).

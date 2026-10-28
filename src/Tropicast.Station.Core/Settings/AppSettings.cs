@@ -4,7 +4,10 @@ namespace Tropicast.Station.Core.Settings;
 /// <param name="KeepInTray">Keep running in the system tray when the window is closed or minimized; null until the user chooses (a per-platform default applies).</param>
 /// <param name="TrayNoticeShown">Whether the "still running in the tray" notice was shown once.</param>
 /// <param name="Consent">The Terms of Service and Privacy Policy accepted on this computer; null until the first-run screen is accepted.</param>
-public sealed record AppSettings(bool? KeepInTray = null, bool TrayNoticeShown = false, ConsentRecord? Consent = null)
+/// <param name="RecordBroadcast">The last choice of the "Record this broadcast" box next to Go Live.</param>
+/// <param name="RecordingsFolder">Where recordings are saved; null for the default (Music › Tropicast Station).</param>
+public sealed record AppSettings(bool? KeepInTray = null, bool TrayNoticeShown = false, ConsentRecord? Consent = null,
+    bool RecordBroadcast = false, string? RecordingsFolder = null)
 {
     public static AppSettings Default { get; } = new();
 }
