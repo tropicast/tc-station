@@ -114,6 +114,18 @@ linux:
     # The reports name sources by this job's checkout path; sonar-dotnet may run in another one, so mark it.
     - find TestResults -name "*.xml" -exec sed -i "s#$CI_PROJECT_DIR/#__CI_PROJECT_DIR__/#g" {} +
 
+# scripts/mirror-release.sh (#102) against stand-ins for gh and aws: what the bucket and manifest.json hold
+# with and without the Microsoft Store.
+mirror-release:
+  stage: test
+  image: python:3.14-slim
+  interruptible: true
+  rules:
+    - changes: [scripts/mirror-release.sh, tests/scripts/mirror-release.test.sh, .gitlab-ci.yml]
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null
+    - bash tests/scripts/mirror-release.test.sh
+
 # The Tropicast Icecast image (tests/Tropicast.Station.E2E.Tests/docker)
 # started by the tests with docker run: docker-host, on the host's network.
 e2e:

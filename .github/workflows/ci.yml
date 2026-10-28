@@ -184,6 +184,70 @@ jobs:
           $app | Stop-Process -Force
           Remove-AppxPackage $pkg.PackageFullName
 
+      - name: Install from the setup ZIP (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TC_SETUP_NO_PAUSE: '1'
+        run: |
+          # The test-signed build above also made the setup ZIP (#103); its certificate is trusted already.
+          $zip = "artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64-setup.zip"
+          if (-not (Test-Path $zip)) { throw 'The setup ZIP was not produced.' }
+          # A space in the path, as in "Downloads\Tropicast Station".
+          $dir = Join-Path $env:RUNNER_TEMP 'tc setup'
+          Expand-Archive $zip $dir -Force
+          foreach ($file in 'Install Tropicast Station.cmd', 'install-windows-msix.ps1', 'tropicast.cer', 'README.txt',
+              "Tropicast-Station-${env:TC_VERSION}-win-x64.msix") {
+            if (-not (Test-Path -LiteralPath (Join-Path $dir $file))) { throw "The setup ZIP is missing $file." }
+          }
+          Get-AppxPackage Tropicast.Station | Remove-AppxPackage
+          & cmd.exe /d /c (Join-Path $dir 'Install Tropicast Station.cmd')
+          if ($LASTEXITCODE -ne 0) { throw "The launcher exited with $LASTEXITCODE." }
+          $pkg = Get-AppxPackage Tropicast.Station
+          if (-not $pkg) { throw 'The launcher did not install the app.' }
+          Remove-AppxPackage $pkg.PackageFullName
+          # Double-clicked inside the ZIP, Windows copies only the launcher to a temporary folder: it must refuse.
+          $lone = Join-Path $env:RUNNER_TEMP 'tc lone'
+          New-Item -ItemType Directory -Force $lone | Out-Null
+          Copy-Item -LiteralPath (Join-Path $dir 'Install Tropicast Station.cmd') $lone
+          & cmd.exe /d /c (Join-Path $lone 'Install Tropicast Station.cmd')
+          if ($LASTEXITCODE -eq 0) { throw 'The launcher must refuse to run outside the extracted ZIP.' }
+          if (Get-AppxPackage Tropicast.Station) { throw 'Nothing may be installed from outside the ZIP.' }
+          $global:LASTEXITCODE = 0
+
+      - name: Package the Microsoft Store MSIX (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          # Placeholders in Partner Center's format (#101).
+          TC_STORE_IDENTITY_NAME: 12345TropicastTest.TropicastStation
+          TC_STORE_PUBLISHER: CN=00000000-0000-0000-0000-000000000000
+          TC_STORE_PUBLISHER_DISPLAY_NAME: Tropicast & Test
+        run: |
+          pwsh -NoProfile -File ./scripts/package-windows.ps1 -Version $env:TC_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "Store build exited with $LASTEXITCODE." }
+          $store = "artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64-store.msix"
+          if (-not (Test-Path $store)) { throw 'The Store MSIX was not produced.' }
+          # The Store signs on ingestion: the package must reach it unsigned.
+          $signature = (Get-AuthenticodeSignature $store).Status
+          if ($signature -ne 'NotSigned') { throw "The Store MSIX must be unsigned, its signature is $signature." }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $store))
+          try {
+            $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+            [xml]$manifest = $reader.ReadToEnd()
+            $reader.Dispose()
+          } finally { $zip.Dispose() }
+          $identity = $manifest.Package.Identity
+          if ($identity.Name -ne $env:TC_STORE_IDENTITY_NAME) { throw "Identity Name is $($identity.Name)." }
+          if ($identity.Publisher -ne $env:TC_STORE_PUBLISHER) { throw "Identity Publisher is $($identity.Publisher)." }
+          if ($identity.Version -ne "${env:TC_VERSION}.0") { throw "Identity Version is $($identity.Version)." }
+          $shown = $manifest.Package.Properties.PublisherDisplayName
+          if ($shown -ne $env:TC_STORE_PUBLISHER_DISPLAY_NAME) { throw "PublisherDisplayName is $shown." }
+          # The direct package keeps its own identity.
+          if (-not (Test-Path artifacts/package/Tropicast-Station-${env:TC_VERSION}-win-x64.msix)) { throw 'The direct MSIX was not produced.' }
+          $global:LASTEXITCODE = 0
+
       - name: Package MSIX with an untrusted PFX certificate (Windows)
         if: runner.os == 'Windows'
         shell: pwsh

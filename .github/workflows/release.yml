@@ -97,6 +97,10 @@ jobs:
           TC_WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
           TC_MSIX_PUBLISHER: ${{ secrets.WINDOWS_MSIX_PUBLISHER }}
           TC_REQUIRE_TRUSTED_CHAIN: ${{ vars.TC_REQUIRE_TRUSTED_CHAIN }}
+          # Partner Center › Product identity (#101); all three set: also builds the unsigned Store package.
+          TC_STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          TC_STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          TC_STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.STORE_PUBLISHER_DISPLAY_NAME }}
         run: |
           if ($env:WINDOWS_PFX_BASE64) {
             $pfx = Join-Path $env:RUNNER_TEMP 'tropicast-signing.pfx'
@@ -150,7 +154,72 @@ jobs:
             artifacts/package/*.AppImage
             artifacts/package/*.dmg
             artifacts/package/*.msix
+            artifacts/package/*-setup.zip
           if-no-files-found: error
+
+  store:
+    name: Submit to the Microsoft Store
+    # The Store package (built when the STORE_* variables are set) goes to the Store app STORE_PRODUCT_ID with the
+    # Microsoft Store Developer CLI. A release tag goes to the public submission; a pre-release tag to the package
+    # flight STORE_FLIGHT_ID, or nowhere. The submission stays a draft for review in Partner Center unless
+    # STORE_COMMIT is 1. Missing package, product ID or credentials: skipped with a notice. See docs/packaging.md.
+    needs: [verify, package]
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      CORE: ${{ needs.verify.outputs.core }}
+      STORE_PRODUCT_ID: ${{ vars.STORE_PRODUCT_ID }}
+      STORE_FLIGHT_ID: ${{ vars.STORE_FLIGHT_ID }}
+      STORE_COMMIT: ${{ vars.STORE_COMMIT }}
+      STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+      STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+      STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+      STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages-windows-latest
+          path: dist
+
+      - name: Plan the submission
+        id: plan
+        shell: bash
+        run: |
+          package="dist/Tropicast-Station-$CORE-win-x64-store.msix"
+          skip() { echo "::notice::Microsoft Store: $1 Skipped."; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          [[ -f $package ]] || skip "no Store package (set STORE_IDENTITY_NAME, STORE_PUBLISHER and STORE_PUBLISHER_DISPLAY_NAME)."
+          [[ -n $STORE_PRODUCT_ID ]] || skip "STORE_PRODUCT_ID is not set."
+          [[ -n $STORE_TENANT_ID && -n $STORE_SELLER_ID && -n $STORE_CLIENT_ID && -n $STORE_CLIENT_SECRET ]] \
+            || skip "the STORE_TENANT_ID, STORE_SELLER_ID, STORE_CLIENT_ID and STORE_CLIENT_SECRET secrets are not all set."
+          flight=
+          if [[ $VERSION == *-* ]]; then
+            [[ -n $STORE_FLIGHT_ID ]] || skip "$VERSION is a pre-release and STORE_FLIGHT_ID is not set."
+            flight=$STORE_FLIGHT_ID
+          fi
+          { echo "run=true"; echo "package=$package"; echo "flight=$flight"; } >> "$GITHUB_OUTPUT"
+
+      - name: Set up the Microsoft Store Developer CLI
+        if: steps.plan.outputs.run == 'true'
+        uses: microsoft/microsoft-store-apppublisher@v1.1
+
+      - name: Submit
+        if: steps.plan.outputs.run == 'true'
+        shell: pwsh
+        env:
+          PACKAGE: ${{ steps.plan.outputs.package }}
+          FLIGHT: ${{ steps.plan.outputs.flight }}
+        run: |
+          msstore reconfigure --tenantId $env:STORE_TENANT_ID --sellerId $env:STORE_SELLER_ID `
+            --clientId $env:STORE_CLIENT_ID --clientSecret $env:STORE_CLIENT_SECRET
+          if ($LASTEXITCODE -ne 0) { throw 'msstore reconfigure failed.' }
+          $arguments = @('publish', 'dist', '--inputFile', $env:PACKAGE, '--appId', $env:STORE_PRODUCT_ID)
+          if ($env:FLIGHT) { $arguments += @('--flightId', $env:FLIGHT) }
+          if ($env:STORE_COMMIT -ne '1') { $arguments += '--noCommit' }
+          & msstore @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'msstore publish failed.' }
+          $where = if ($env:FLIGHT) { "package flight $env:FLIGHT" } else { 'the public submission' }
+          $state = if ($env:STORE_COMMIT -eq '1') { 'submitted for certification' } else { 'saved as a draft: review and submit it in Partner Center' }
+          "::notice::Microsoft Store: $env:VERSION uploaded to $where, $state."
 
   publish:
     name: Draft GitHub Release

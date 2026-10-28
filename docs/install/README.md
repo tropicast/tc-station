@@ -4,7 +4,7 @@ Download the file for your computer, check it, install it, then sign in.
 
 | Computer | File |
 |---|---|
-| Windows 10 (1809+) or 11, x64 | `Tropicast-Station-<version>-win-x64.msix` (plus `tropicast.cer` and `install-windows-msix.ps1` if Windows refuses it) |
+| Windows 10 (1809+) or 11, x64 | From the Microsoft Store, or `Tropicast-Station-<version>-win-x64-setup.zip` |
 | Mac with Apple silicon (M1 or later) | `Tropicast-Station-<version>-osx-arm64.dmg` |
 | Mac with an Intel processor | `Tropicast-Station-<version>-osx-x64.dmg` |
 | Linux x86-64 | `Tropicast-Station-<version>-x86_64.AppImage` |
@@ -14,7 +14,7 @@ Download the file for your computer, check it, install it, then sign in.
 Compare the file's SHA-256 with its line in `SHA256SUMS.txt`. They must be identical; if not, download again.
 
 ```powershell
-Get-FileHash .\Tropicast-Station-<version>-win-x64.msix   # Windows (PowerShell)
+Get-FileHash .\Tropicast-Station-<version>-win-x64-setup.zip   # Windows (PowerShell)
 ```
 
 ```sh
@@ -24,9 +24,20 @@ sha256sum Tropicast-Station-<version>-x86_64.AppImage     # Linux
 
 ## 2. Install
 
-**Windows.** Double-click the `.msix` and choose **Install**. If Windows says the publisher or its
-certificate is not trusted (error `0x800B0109` or `0x800B010A`), put the `.msix`, `tropicast.cer`
-and `install-windows-msix.ps1` in one folder, open PowerShell **as administrator** in that folder and run:
+**Windows.** When the download page sends you to the **Microsoft Store**, choose **Get** (or
+**Install**) there: Windows installs and updates the app, with no certificate step. Otherwise, with
+the setup ZIP:
+
+1. Right-click the ZIP and choose **Extract all**.
+2. In the extracted folder, double-click **Install Tropicast Station**. If Windows says the file comes
+   from the internet, choose **Run** (or **More info**, then **Run anyway**).
+3. Windows asks for permission: choose **Yes**. When the window says **Installed**, start Tropicast
+   Station from the Start menu.
+
+It trusts the release's certificate (`tropicast.cer`) on this computer, in
+`LocalMachine\TrustedPeople`, then installs the app. Run from inside the ZIP without extracting, it
+says to extract first. If it does not work, do the same by hand: open PowerShell **as administrator**
+in the extracted folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-windows-msix.ps1 -Package .\Tropicast-Station-<version>-win-x64.msix -Certificate .\tropicast.cer
