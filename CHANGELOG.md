@@ -7,7 +7,7 @@ When releasing, rename `Unreleased` to the version (for example `## [0.2.0] - 20
 new empty `Unreleased` section. The release workflow publishes the matching section above the
 auto-generated list of merged pull requests.
 
-## [Unreleased]
+## [0.2.6] - 2026-10-28
 
 ### Added
 - Windows setup ZIP (#103): a signed release also ships `Tropicast-Station-<version>-win-x64-setup.zip` (the MSIX, its certificate, the install script, a `README.txt` and **Install Tropicast Station.cmd**). Extract it, double-click the launcher, accept the administrator prompt: it trusts the certificate and installs the app, with no PowerShell to type (`install-windows-msix.ps1 -Setup`). Run from inside the ZIP, it says to extract first. Without the Microsoft Store, the mirror serves the ZIP as the Windows download instead of the bare MSIX.
