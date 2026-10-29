@@ -60,7 +60,19 @@ signature, so it always matches), `install-windows-msix.ps1`, the launcher
 runs `install-windows-msix.ps1 -Setup`, which takes the files next to it, asks Windows for
 administrator permission (one prompt), trusts the certificate in `LocalMachine\TrustedPeople` and
 installs the app; an error stays on screen. Started from inside the ZIP (only the launcher is there),
-it says to extract first. `TC_SETUP_NO_PAUSE=1` skips the pauses (CI). The release attaches the ZIP;
+it says to extract first. `TC_SETUP_NO_PAUSE=1` skips the pauses (CI).
+
+**Signer check (#104).** Before trusting anything, `-Setup` checks that the package's signature is
+intact, that `tropicast.cer` is its signer, and that the signer's SHA-1 thumbprint equals
+`windowsCertificateThumbprint` of `GET https://app.tropicastradio.com/api/v1/downloads/station`. That
+value comes from tc-dashboard's configuration (`WINDOWS_CERT_THUMBPRINT`), not from the release or the
+mirror, so a ZIP swapped with another package, certificate and checksums is refused. No answer, or
+no published thumbprint: it refuses and explains the manual check (`-ExpectedThumbprint`). The
+thumbprint is also in the ZIP's `README.txt`. **When the signing certificate changes**
+(`WINDOWS_PFX_BASE64`), update `WINDOWS_CERT_THUMBPRINT` in tc-dashboard and deploy it before
+publishing the release, or every setup is refused. Read it from a signed MSIX:
+`(Get-AuthenticodeSignature <file.msix>).SignerCertificate.Thumbprint`. `TC_DOWNLOADS_API` overrides
+the address (HTTPS, or `http://127.0.0.1` for tests). The release attaches the ZIP;
 the mirror serves it as the Windows download when the Store is not set up. An unsigned build has no
 ZIP. The steps below are the manual path.
 

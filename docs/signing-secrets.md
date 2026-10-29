@@ -95,6 +95,11 @@ Verify locally before uploading:
 xcrun notarytool history --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APP_SPECIFIC_PASSWORD"
 ```
 
+**Changing the certificate.** The setup ZIP's installer checks the package's signer against the
+thumbprint tc-dashboard publishes (#104). After replacing `WINDOWS_PFX_BASE64`, set tc-dashboard's
+`WINDOWS_CERT_THUMBPRINT` to the new certificate's thumbprint and deploy it before publishing a
+release signed with it.
+
 ## Microsoft Store
 
 The Store signs the package it distributes, so it needs no certificate: the PFX secrets above only

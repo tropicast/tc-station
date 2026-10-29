@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gitlab.tropicastradio.com/tropicast/tc-station/-/pipelines?ref=main"><img src="https://gitlab.tropicastradio.com/tropicast/tc-station/badges/main/pipeline.svg" alt="Pipeline"></a>
+  <a href="https://gitlab.tropicastradio.com/tropicast/tc-station/-/pipelines?ref=main"><img src="https://img.shields.io/badge/CI-GitLab-FC6D26?logo=gitlab&logoColor=white" alt="CI on GitLab"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
   <a href="global.json"><img src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white" alt=".NET 10"></a>
   <a href="docs/packaging.md"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-4B5563" alt="Windows, macOS, Linux"></a>

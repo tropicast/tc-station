@@ -144,7 +144,7 @@ if (-not $signer) { throw "$package has no readable signature." }
 Export-Certificate -Cert $signer -FilePath (Join-Path $setup 'tropicast.cer') | Out-Null
 Copy-Item (Join-Path $root 'scripts/install-windows-msix.ps1') $setup
 Copy-Item (Join-Path $root 'packaging/windows/Install Tropicast Station.cmd') $setup
-(Get-Content (Join-Path $root 'packaging/windows/README.txt') -Raw).Replace('@VERSION@', $Version) |
+(Get-Content (Join-Path $root 'packaging/windows/README.txt') -Raw).Replace('@VERSION@', $Version).Replace('@THUMBPRINT@', $signer.Thumbprint) |
     Set-Content (Join-Path $setup 'README.txt') -NoNewline -Encoding utf8
 $zip = Join-Path $out "Tropicast-Station-$Version-$rid-setup.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
