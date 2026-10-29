@@ -34,8 +34,19 @@ the setup ZIP:
 3. Windows asks for permission: choose **Yes**. When the window says **Installed**, start Tropicast
    Station from the Start menu.
 
-It trusts the release's certificate (`tropicast.cer`) on this computer, in
-`LocalMachine\TrustedPeople`, then installs the app. Run from inside the ZIP without extracting, it
+Before trusting anything, it checks that the package is intact and signed by Tropicast's
+certificate, as published at `app.tropicastradio.com` (not only the copy in the ZIP). If the
+certificate is not Tropicast's, it stops and installs nothing: download the ZIP again from
+tropicastradio.com. If it cannot reach the site (offline), it stops and shows the package's
+thumbprint: compare it with the **Windows certificate** shown with the downloads in the dashboard,
+and if they are the same, run in the extracted folder, in an administrator PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-windows-msix.ps1 -Setup -ExpectedThumbprint <the thumbprint>
+```
+
+It then trusts the release's certificate (`tropicast.cer`) on this computer, in
+`LocalMachine\TrustedPeople`, and installs the app. Run from inside the ZIP without extracting, it
 says to extract first. If it does not work, do the same by hand: open PowerShell **as administrator**
 in the extracted folder and run:
 

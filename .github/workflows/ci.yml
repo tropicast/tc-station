@@ -196,23 +196,78 @@ jobs:
           # A space in the path, as in "Downloads\Tropicast Station".
           $dir = Join-Path $env:RUNNER_TEMP 'tc setup'
           Expand-Archive $zip $dir -Force
-          foreach ($file in 'Install Tropicast Station.cmd', 'install-windows-msix.ps1', 'tropicast.cer', 'README.txt',
-              "Tropicast-Station-${env:TC_VERSION}-win-x64.msix") {
+          $msix = Join-Path $dir "Tropicast-Station-${env:TC_VERSION}-win-x64.msix"
+          foreach ($file in 'Install Tropicast Station.cmd', 'install-windows-msix.ps1', 'tropicast.cer', 'README.txt', (Split-Path $msix -Leaf)) {
             if (-not (Test-Path -LiteralPath (Join-Path $dir $file))) { throw "The setup ZIP is missing $file." }
           }
+          $thumbprint = (Get-AuthenticodeSignature $msix).SignerCertificate.Thumbprint
+          if ((Get-Content -Raw (Join-Path $dir 'README.txt')) -notmatch $thumbprint) { throw 'README.txt does not give the thumbprint.' }
+
+          # A stand-in for the dashboard's downloads API (#104): /good publishes this build's thumbprint,
+          # /wrong another one, /none nothing.
+          $port = 18080
+          $api = Start-ThreadJob -ArgumentList $port, $thumbprint {
+            param($port, $thumbprint)
+            $listener = [Net.HttpListener]::new()
+            $listener.Prefixes.Add("http://127.0.0.1:$port/")
+            $listener.Start()
+            while ($true) {
+              $context = $listener.GetContext()
+              $field = switch ($context.Request.Url.AbsolutePath) {
+                '/good' { ",`"windowsCertificateThumbprint`":`"$thumbprint`"" }
+                '/wrong' { ',"windowsCertificateThumbprint":"0000000000000000000000000000000000000000"' }
+                default { '' }
+              }
+              $body = [Text.Encoding]::UTF8.GetBytes("{`"version`":`"0.0.0`",`"files`":[]$field}")
+              $context.Response.ContentType = 'application/json'
+              $context.Response.OutputStream.Write($body, 0, $body.Length)
+              $context.Response.Close()
+            }
+          }
+          Start-Sleep -Seconds 2
+          $launcher = Join-Path $dir 'Install Tropicast Station.cmd'
+          function Install-Expecting([string]$case, [bool]$installed) {
+            Get-AppxPackage Tropicast.Station | Remove-AppxPackage
+            & cmd.exe /d /c $launcher
+            $code = $LASTEXITCODE
+            $present = [bool](Get-AppxPackage Tropicast.Station)
+            if ($installed -and ($code -ne 0 -or -not $present)) { throw "$case`: expected an install, got exit $code." }
+            if (-not $installed -and ($code -eq 0 -or $present)) { throw "$case`: expected a refusal, got exit $code, installed $present." }
+            Write-Output "ok - $case"
+          }
+
+          $env:TC_DOWNLOADS_API = "http://127.0.0.1:$port/good"
+          Install-Expecting 'published thumbprint matches' $true
+          $env:TC_DOWNLOADS_API = "http://127.0.0.1:$port/wrong"
+          Install-Expecting 'another published thumbprint' $false
+          $env:TC_DOWNLOADS_API = "http://127.0.0.1:$port/none"
+          Install-Expecting 'no published thumbprint' $false
+          $env:TC_DOWNLOADS_API = 'http://127.0.0.1:18099/'
+          Install-Expecting 'API unreachable' $false
+          # Checked by hand, offline: -ExpectedThumbprint installs.
           Get-AppxPackage Tropicast.Station | Remove-AppxPackage
-          & cmd.exe /d /c (Join-Path $dir 'Install Tropicast Station.cmd')
-          if ($LASTEXITCODE -ne 0) { throw "The launcher exited with $LASTEXITCODE." }
-          $pkg = Get-AppxPackage Tropicast.Station
-          if (-not $pkg) { throw 'The launcher did not install the app.' }
-          Remove-AppxPackage $pkg.PackageFullName
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'install-windows-msix.ps1') -Setup -ExpectedThumbprint $thumbprint
+          if ($LASTEXITCODE -ne 0 -or -not (Get-AppxPackage Tropicast.Station)) { throw '-ExpectedThumbprint did not install.' }
+          Write-Output 'ok - expected thumbprint given by hand'
+          # tropicast.cer swapped for another certificate: refused even with the right published thumbprint.
+          $other = New-SelfSignedCertificate -Type Custom -Subject 'CN=Not Tropicast' -KeyUsage DigitalSignature `
+            -CertStoreLocation 'Cert:\CurrentUser\My' -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Copy-Item -LiteralPath (Join-Path $dir 'tropicast.cer') (Join-Path $env:RUNNER_TEMP 'tropicast.cer.bak')
+          Export-Certificate -Cert $other -FilePath (Join-Path $dir 'tropicast.cer') | Out-Null
+          $env:TC_DOWNLOADS_API = "http://127.0.0.1:$port/good"
+          Install-Expecting 'tropicast.cer is not the signer' $false
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'tropicast.cer.bak') (Join-Path $dir 'tropicast.cer') -Force
+          if (Test-Path "Cert:\LocalMachine\TrustedPeople\$($other.Thumbprint)") { throw 'The other certificate must not be trusted.' }
+          Get-AppxPackage Tropicast.Station | Remove-AppxPackage
+
           # Double-clicked inside the ZIP, Windows copies only the launcher to a temporary folder: it must refuse.
           $lone = Join-Path $env:RUNNER_TEMP 'tc lone'
           New-Item -ItemType Directory -Force $lone | Out-Null
-          Copy-Item -LiteralPath (Join-Path $dir 'Install Tropicast Station.cmd') $lone
+          Copy-Item -LiteralPath $launcher $lone
           & cmd.exe /d /c (Join-Path $lone 'Install Tropicast Station.cmd')
           if ($LASTEXITCODE -eq 0) { throw 'The launcher must refuse to run outside the extracted ZIP.' }
           if (Get-AppxPackage Tropicast.Station) { throw 'Nothing may be installed from outside the ZIP.' }
+          Stop-Job $api; Remove-Job $api -Force
           $global:LASTEXITCODE = 0
 
       - name: Package the Microsoft Store MSIX (Windows)
