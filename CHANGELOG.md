@@ -7,7 +7,7 @@ When releasing, rename `Unreleased` to the version (for example `## [0.2.0] - 20
 new empty `Unreleased` section. The release workflow publishes the matching section above the
 auto-generated list of merged pull requests.
 
-## [Unreleased]
+## [0.2.7] - 2026-10-29
 
 ### Added
 - The Windows setup checks the package's signer before trusting it (#104): `install-windows-msix.ps1 -Setup` refuses a package whose signature is broken, whose `tropicast.cer` is not its signer, or whose signer is not the certificate tc-dashboard publishes (`windowsCertificateThumbprint` of `GET /api/v1/downloads/station`). Offline, it refuses and explains the manual check (`-ExpectedThumbprint`). The ZIP's `README.txt` gives the thumbprint.
