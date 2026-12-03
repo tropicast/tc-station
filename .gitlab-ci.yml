@@ -36,6 +36,9 @@ variables:
   TC_REQUIRE_FFMPEG: "1"
   # Placeholder package version for CI builds; releases take the version from the tag.
   TC_VERSION: "0.0.0"
+  # The linux job tests as the app user in a /tmp shared with root: newer VSTest refuses that session
+  # directory (#106). The container is throwaway, so skip the check.
+  VSTEST_DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION: "1"
 
 # The .NET SDK image (Ubuntu) with the source-built FFmpeg bundle for the
 # runner's platform, cached until its build script or notices change.
