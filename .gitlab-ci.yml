@@ -14,7 +14,8 @@ include:
     file: ci/security.yml
 
 # Merge requests, the default branch and manual runs. A branch with an open
-# merge request runs only the merge request pipeline.
+# merge request runs only the merge request pipeline. The weekly schedule on
+# the default branch runs only the security jobs (tropicast/tc-devops#35).
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -45,6 +46,10 @@ variables:
 .dotnet:
   image: mcr.microsoft.com/dotnet/sdk:10.0
   interruptible: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: on_success
   cache:
     - key:
         files: [scripts/build-ffmpeg.sh, THIRD_PARTY_NOTICES]
@@ -124,6 +129,8 @@ mirror-release:
   image: python:3.14-slim
   interruptible: true
   rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - changes: [scripts/mirror-release.sh, tests/scripts/mirror-release.test.sh, .gitlab-ci.yml]
   script:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends git >/dev/null
