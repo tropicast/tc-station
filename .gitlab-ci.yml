@@ -9,7 +9,7 @@
 stages: [test, scan]
 
 include:
-  - project: tropicast/tc-devops
+  - project: $CI_PROJECT_NAMESPACE/tc-devops
     ref: main
     file: ci/security.yml
 
